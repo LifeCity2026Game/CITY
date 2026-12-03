@@ -10,6 +10,7 @@ var body_visual: Node3D
 var limbs: Array[Node3D] = []
 var walk_phase := 0.0
 var dragging_camera := false
+var is_driving := false
 
 func _ready() -> void:
 	_build_humanoid()
@@ -86,6 +87,16 @@ func _build_humanoid() -> void:
 	collider.position.y = 0.93
 	add_child(collider)
 
+func set_mobile_direction(value: Vector2) -> void:
+	mobile_direction = value.limit_length(1.0)
+
+func set_driving(value: bool) -> void:
+	is_driving = value
+	if is_instance_valid(body_visual):
+		body_visual.visible = not value
+	if value:
+		mobile_direction = Vector2.ZERO
+
 func set_mobile_axis(axis: String, pressed: bool) -> void:
 	match axis:
 		"left": mobile_direction.x = -1.0 if pressed else 0.0
@@ -94,14 +105,19 @@ func set_mobile_axis(axis: String, pressed: bool) -> void:
 		"back": mobile_direction.y = -1.0 if pressed else 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenDrag:
-		camera_pivot.rotation.y -= event.relative.x * camera_sensitivity
-		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - event.relative.y * camera_sensitivity, deg_to_rad(-35), deg_to_rad(28))
+	if event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.34:
+		var drag := event.relative.limit_length(45.0)
+		camera_pivot.rotation.y -= drag.x * camera_sensitivity * 0.55
+		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - drag.y * camera_sensitivity * 0.55, deg_to_rad(-35), deg_to_rad(28))
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		camera_pivot.rotation.y -= event.relative.x * camera_sensitivity
-		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - event.relative.y * camera_sensitivity, deg_to_rad(-35), deg_to_rad(28))
+		var drag := event.relative.limit_length(45.0)
+		camera_pivot.rotation.y -= drag.x * camera_sensitivity * 0.55
+		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - drag.y * camera_sensitivity * 0.55, deg_to_rad(-35), deg_to_rad(28))
 
 func _physics_process(delta: float) -> void:
+	if is_driving:
+		velocity = Vector3.ZERO
+		return
 	var keyboard := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): keyboard.x -= 1.0
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): keyboard.x += 1.0
