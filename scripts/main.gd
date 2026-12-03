@@ -1,4 +1,5 @@
 extends Node3D
+# Android test build: city layout, NPC map markers, army command map and Dena visual refinements.
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
