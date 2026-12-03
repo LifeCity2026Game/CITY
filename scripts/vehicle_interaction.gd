@@ -31,6 +31,7 @@ var _fan_spin := 0.0
 var _climate_label: Label
 var _service_panel: PanelContainer
 var _drive_panel: PanelContainer
+var _service_toggle_button: Button
 var _driver_active := false
 var _throttle := false
 var _brake := false
@@ -193,6 +194,8 @@ func set_driver_mode(enabled: bool) -> void:
 		_drive_panel.visible = enabled
 	if is_instance_valid(_service_panel):
 		_service_panel.visible = false
+	if is_instance_valid(_service_toggle_button):
+		_service_toggle_button.visible = enabled
 	_vehicle_speed = 0.0
 
 func set_throttle(value: bool) -> void:
@@ -265,10 +268,12 @@ func _create_touch_panel() -> void:
 		["فن +", func(): set_fan_level(fan_level + 1)]
 	])
 	var service_toggle := Button.new()
+	_service_toggle_button = service_toggle
 	service_toggle.text = "خدمات خودرو"
-	service_toggle.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	service_toggle.position = Vector2(-150, -58)
-	service_toggle.size = Vector2(136, 46)
+	service_toggle.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	service_toggle.position = Vector2(-158, 18)
+	service_toggle.size = Vector2(144, 46)
+	service_toggle.visible = false
 	service_toggle.pressed.connect(func():
 		_service_panel.visible = not _service_panel.visible
 		if _service_panel.visible:
