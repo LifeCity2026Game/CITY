@@ -112,7 +112,7 @@ func _record(kind: String, account_id: String, amount: int, details: String) -> 
 	_save_state()
 
 func open_account(owner: String, pin: String) -> String:
-	if pin.length() != 4 or not pin.is_valid_int():
+	if pin.length() != 4 or not pin.is_valid_int() or pin.to_int() < 0:
 		return ""
 	var owner_count := 0
 	for account_id in _accounts:
@@ -184,11 +184,12 @@ func purchase(account_id: String, amount: int, pin: String, item_name: String) -
 	if amount <= 0 or not _verify_pin(account_id, pin):
 		return false
 	var account: Dictionary = _accounts[account_id]
-	if not bool(account.creator) and int(account.balance) < amount:
+	var tax := int(round(float(amount) * PURCHASE_TAX_RATE))
+	var total_cost := amount + tax
+	if not bool(account.creator) and int(account.balance) < total_cost:
 		return false
 	if not bool(account.creator):
-		account.balance = int(account.balance) - amount
-	var tax := int(round(float(amount) * PURCHASE_TAX_RATE))
+		account.balance = int(account.balance) - total_cost
 	_record("خرید", account_id, amount, item_name)
 	state_treasury += tax
 	_record("مالیات خرید", "STATE-TREASURY", tax, "۱۰٪ مالیات از خرید: %s" % item_name)
@@ -209,7 +210,8 @@ func issue_check(account_id: String, amount: int, pin: String, due_days: int, it
 		"amount": amount,
 		"due_day": game_day + due_days,
 		"status": "در انتظار",
-		"item": item_name
+		"item": item_name,
+		"tax_amount": int(round(float(amount) * PURCHASE_TAX_RATE)) if not item_name.is_empty() else 0
 	}
 	_record("صدور چک", account_id, amount, "%s | سررسید روز %d" % [check_id, game_day + due_days])
 	_save_state()
@@ -222,11 +224,15 @@ func advance_game_day() -> void:
 		if String(check.status) != "در انتظار" or int(check.due_day) > game_day:
 			continue
 		var issuer: Dictionary = _accounts[check.issuer]
-		if bool(issuer.creator) or int(issuer.balance) >= int(check.amount):
+		var total_due := int(check.amount) + int(check.get("tax_amount", 0))
+		if bool(issuer.creator) or int(issuer.balance) >= total_due:
 			if not bool(issuer.creator):
-				issuer.balance = int(issuer.balance) - int(check.amount)
+				issuer.balance = int(issuer.balance) - total_due
+			if int(check.get("tax_amount", 0)) > 0:
+				state_treasury += int(check.tax_amount)
+				_record("مالیات خرید با چک", "STATE-TREASURY", int(check.tax_amount), "۱۰٪ مالیات از خرید با چک %s" % check_id)
 			check.status = "پاس‌شده"
-			_record("وصول چک", String(check.issuer), int(check.amount), String(check_id))
+			_record("وصول چک", String(check.issuer), total_due, String(check_id))
 		else:
 			check.status = "برگشتی"
 			var sentence_days := int(ceil(float(check.amount) / 100000.0))
@@ -292,7 +298,8 @@ func _build_economy_ui() -> void:
 	close.pressed.connect(func(): _panel.visible = false)
 	header.add_child(close)
 	_account_picker = OptionButton.new()
-	_account_picker.add_item("PLAYER-001")
+	for account_id in _accounts.keys():
+		_account_picker.add_item(String(account_id))
 	_account_picker.item_selected.connect(func(index: int):
 		_active_account = _account_picker.get_item_text(index)
 		_refresh_balance()
