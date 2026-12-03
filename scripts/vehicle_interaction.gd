@@ -168,11 +168,11 @@ func _process(delta: float) -> void:
 		if _brake:
 			target_speed = 0.0
 		_vehicle_speed = move_toward(_vehicle_speed, target_speed, delta * (5.0 if _brake else 2.8))
-		if is_instance_valid(steering_wheel):
+	if is_instance_valid(steering_wheel):
 		steering_wheel.rotation.z = lerpf(steering_wheel.rotation.z, -_steer * 0.55, delta * 8.0)
-	if absf(_vehicle_speed) > 0.05:
-			rotate_y(-_steer * delta * 0.75 * clampf(_vehicle_speed / 5.0, 0.25, 1.0))
-			translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
+	if _driver_active and absf(_vehicle_speed) > 0.05:
+		rotate_y(-_steer * delta * 0.75 * clampf(_vehicle_speed / 5.0, 0.25, 1.0))
+		translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
 	var target_temperature := AMBIENT_CABIN_TEMPERATURE
 	if engine_running and climate_mode in ["cool", "heat"] and fan_level > 0:
 		target_temperature = temperature_c
