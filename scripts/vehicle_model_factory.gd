@@ -132,6 +132,9 @@ static func _build_cabin(root: Node3D, length: float, width: float, base_y: floa
 	_add_quad(root, "CabinRoof", v_tfl, v_tfr, v_trr, v_trl, paint)
 	var pillar_mat := dark
 	for side in [-1.0, 1.0]:
+		var side_window_group := Node3D.new()
+		side_window_group.name = "LeftWindowGroup" if side < 0.0 else "RightWindowGroup"
+		root.add_child(side_window_group)
 		var x_base := side * (base_half + 0.012)
 		var x_top := side * (roof_half + 0.012)
 		var pillar := MeshInstance3D.new()
@@ -163,8 +166,8 @@ static func _build_cabin(root: Node3D, length: float, width: float, base_y: floa
 		var front_window_z1 := lerpf(ft, (ft + rt) * 0.5, 0.45)
 		var rear_window_z0 := lerpf((ft + rt) * 0.5, rt, 0.12)
 		var rear_window_z1 := lerpf(rt, rb, 0.76)
-		_add_quad(root, "FrontSideWindow", Vector3(side * base_half * 0.985, base_y + 0.07, front_window_z0), Vector3(side * roof_half * 0.985, roof_y - 0.16, front_window_z1), Vector3(side * roof_half * 0.985, roof_y - 0.16, (ft + rt) * 0.5 - 0.05), Vector3(side * base_half * 0.985, base_y + 0.07, (fb + rb) * 0.12), glass)
-		_add_quad(root, "RearSideWindow", Vector3(side * base_half * 0.985, base_y + 0.07, (ft + rb) * 0.48), Vector3(side * roof_half * 0.985, roof_y - 0.16, (ft + rt) * 0.5 + 0.05), Vector3(side * roof_half * 0.985, roof_y - 0.16, rear_window_z0), Vector3(side * base_half * 0.985, base_y + 0.07, rear_window_z1), glass)
+		_add_quad(side_window_group, "FrontSideWindow", Vector3(side * base_half * 0.985, base_y + 0.07, front_window_z0), Vector3(side * roof_half * 0.985, roof_y - 0.16, front_window_z1), Vector3(side * roof_half * 0.985, roof_y - 0.16, (ft + rt) * 0.5 - 0.05), Vector3(side * base_half * 0.985, base_y + 0.07, (fb + rb) * 0.12), glass)
+		_add_quad(side_window_group, "RearSideWindow", Vector3(side * base_half * 0.985, base_y + 0.07, (ft + rb) * 0.48), Vector3(side * roof_half * 0.985, roof_y - 0.16, (ft + rt) * 0.5 + 0.05), Vector3(side * roof_half * 0.985, roof_y - 0.16, rear_window_z0), Vector3(side * base_half * 0.985, base_y + 0.07, rear_window_z1), glass)
 
 static func _build_wheels(root: Node3D, length: float, width: float, kind: String, tire_mat: Material, rim_mat: Material, body_mat: Material) -> void:
 	var radius := 0.34
