@@ -261,10 +261,11 @@ func _create_touch_panel() -> void:
 		["در جلو چپ", func(): toggle_door("frontL")],
 		["در جلو راست", func(): toggle_door("frontR")]
 	])
-	_add_button_row(column, [
-		["در عقب چپ", func(): toggle_door("rearL")],
-		["در عقب راست", func(): toggle_door("rearR")]
-	])
+	if door_pivots.has("rearL") and door_pivots.has("rearR"):
+		_add_button_row(column, [
+			["در عقب چپ", func(): toggle_door("rearL")],
+			["در عقب راست", func(): toggle_door("rearR")]
+		])
 	_add_button_row(column, [
 		["کاپوت", func(): toggle_hood()],
 		["صندوق", func(): toggle_trunk()]
