@@ -16,6 +16,7 @@ signal headlights_state_changed(is_on: bool)
 @export var cabin_fan: Node3D
 @export var steering_wheel: Node3D
 @export var show_touch_panel: bool = false
+@export_enum("manual", "automatic") var transmission_mode: String = "manual"
 
 @export_range(16.0, 30.0, 0.5) var temperature_c: float = 22.0
 @export_range(0, 5, 1) var fan_level: int = 0
@@ -46,6 +47,8 @@ const PANEL_TWEEN_TIME := 0.35
 const AMBIENT_CABIN_TEMPERATURE := 24.0
 
 func _ready() -> void:
+	if transmission_mode == "automatic":
+		_gear = 0
 	for key in door_pivots.keys():
 		_door_open[String(key)] = false
 	for key in window_nodes.keys():
@@ -161,17 +164,23 @@ func _emit_climate() -> void:
 
 func _process(delta: float) -> void:
 	if _driver_active:
-		var drive_allowed := not _clutch_pressed and engine_running and _gear > 0
 		var target_speed := 0.0
-		if drive_allowed and _throttle:
-			target_speed = 11.0 * float(_gear) / 5.0
+		if transmission_mode == "automatic":
+			if engine_running and _throttle and _gear == 1:
+				target_speed = 12.0
+			elif engine_running and _throttle and _gear == -1:
+				target_speed = -4.0
+		else:
+			var drive_allowed := not _clutch_pressed and engine_running and _gear > 0
+			if drive_allowed and _throttle:
+				target_speed = 11.0 * float(_gear) / 5.0
 		if _brake:
 			target_speed = 0.0
 		_vehicle_speed = move_toward(_vehicle_speed, target_speed, delta * (5.0 if _brake else 2.8))
 	if is_instance_valid(steering_wheel):
 		steering_wheel.rotation.z = lerpf(steering_wheel.rotation.z, -_steer * 0.55, delta * 8.0)
 	if _driver_active and absf(_vehicle_speed) > 0.05:
-		rotate_y(-_steer * delta * 0.75 * clampf(_vehicle_speed / 5.0, 0.25, 1.0))
+		rotate_y(-_steer * delta * 0.75 * clampf(absf(_vehicle_speed) / 5.0, 0.25, 1.0) * signf(_vehicle_speed))
 		translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
 	var target_temperature := AMBIENT_CABIN_TEMPERATURE
 	if engine_running and climate_mode in ["cool", "heat"] and fan_level > 0:
@@ -214,7 +223,11 @@ func toggle_clutch() -> void:
 	_clutch_pressed = not _clutch_pressed
 
 func set_gear(value: int) -> void:
-	_gear = clampi(value, 1, 5)
+	if transmission_mode == "automatic":
+		if [-1, 0, 1, 2].has(value):
+			_gear = value
+	else:
+		_gear = clampi(value, 1, 5)
 
 func _create_touch_panel() -> void:
 	var layer := CanvasLayer.new()
@@ -301,13 +314,23 @@ func _create_touch_panel() -> void:
 	var gear_row := HBoxContainer.new()
 	drive_column.add_child(gear_row)
 	var gear_select := OptionButton.new()
-	for gear in range(1, 6): gear_select.add_item("دنده %d" % gear, gear)
-	gear_select.item_selected.connect(func(index: int): set_gear(index + 1))
+	if transmission_mode == "automatic":
+		gear_select.add_item("P", 0)
+		gear_select.add_item("R", -1)
+		gear_select.add_item("N", 2)
+		gear_select.add_item("D", 1)
+		gear_select.select(0)
+	else:
+		for gear in range(1, 6):
+			gear_select.add_item("دنده %d" % gear, gear)
+		gear_select.select(0)
+	gear_select.item_selected.connect(func(index: int): set_gear(gear_select.get_item_id(index)))
 	gear_row.add_child(gear_select)
 	var clutch_button := Button.new()
 	clutch_button.text = "کلاچ"
 	clutch_button.toggle_mode = true
 	clutch_button.button_pressed = true
+	clutch_button.visible = transmission_mode == "manual"
 	clutch_button.toggled.connect(func(_pressed: bool): toggle_clutch())
 	gear_row.add_child(clutch_button)
 	var pedal_row := HBoxContainer.new()
