@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
 var player: CharacterBody3D
 
 const VEHICLES := [
@@ -160,14 +161,82 @@ func _build_vehicle_showroom() -> void:
 		var car := Node3D.new()
 		car.name = String(data.name).replace(" ","_")
 		car.position = Vector3(-20.0 + float(i % 3) * 20.0, 0.0, 64.0 + float(i / 3) * 9.0)
-		add_child(car)
+		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
+		_setup_vehicle_interactions(car, data, i == 0)
+		add_child(car)
 		var label := Label3D.new()
 		label.text = "%s  |  %s" % [data.name, _format_price(i)]
 		label.position = Vector3(0, float(data.height) + 1.0, 0)
 		label.font_size = 22
 		label.modulate = Color.WHITE
 		car.add_child(label)
+
+
+func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: bool) -> void:
+	var width: float = data.width
+	var length: float = data.length
+	var paint: Color = data.color
+	var doors := {}
+	for side in [-1.0, 1.0]:
+		var suffix := "L" if side < 0.0 else "R"
+		for row in ["front", "rear"]:
+			var pivot := Node3D.new()
+			pivot.name = row + suffix + "DoorPivot"
+			var z_pos := -length * 0.19 if row == "front" else length * 0.19
+			pivot.position = Vector3(side * width * 0.395, 0.68, z_pos)
+			car.add_child(pivot)
+			var panel := MeshInstance3D.new()
+			var panel_mesh := BoxMesh.new()
+			panel_mesh.size = Vector3(0.055, 0.43, length * 0.19)
+			panel.mesh = panel_mesh
+			panel.material_override = _material(paint, 0.55, 0.28)
+			panel.position = Vector3(side * 0.025, 0.0, length * 0.055 if row == "front" else -length * 0.055)
+			pivot.add_child(panel)
+			doors[row + suffix] = pivot
+
+	var windows := {}
+	for side in [-1.0, 1.0]:
+		var suffix := "left" if side < 0.0 else "right"
+		var pane := MeshInstance3D.new()
+		pane.name = suffix.capitalize() + "WindowPane"
+		var pane_mesh := BoxMesh.new()
+		pane_mesh.size = Vector3(0.025, 0.29, length * 0.34)
+		pane.mesh = pane_mesh
+		pane.material_override = _material(Color(0.055, 0.12, 0.17), 0.25, 0.12)
+		pane.position = Vector3(side * width * 0.397, 1.02, -0.12)
+		car.add_child(pane)
+		windows[suffix] = pane
+
+	var hood := Node3D.new()
+	hood.name = "HoodPivot"
+	hood.position = Vector3(0.0, 0.91, -length * 0.39)
+	car.add_child(hood)
+	var hood_mesh := MeshInstance3D.new()
+	var hood_shape := BoxMesh.new()
+	hood_shape.size = Vector3(width * 0.72, 0.045, length * 0.19)
+	hood_mesh.mesh = hood_shape
+	hood_mesh.material_override = _material(paint, 0.55, 0.28)
+	hood_mesh.position.z = -length * 0.085
+	hood.add_child(hood_mesh)
+
+	var trunk := Node3D.new()
+	trunk.name = "TrunkPivot"
+	trunk.position = Vector3(0.0, 0.91, length * 0.39)
+	car.add_child(trunk)
+	var trunk_mesh := MeshInstance3D.new()
+	var trunk_shape := BoxMesh.new()
+	trunk_shape.size = Vector3(width * 0.72, 0.045, length * 0.16)
+	trunk_mesh.mesh = trunk_shape
+	trunk_mesh.material_override = _material(paint, 0.55, 0.28)
+	trunk_mesh.position.z = length * 0.065
+	trunk.add_child(trunk_mesh)
+
+	car.set("door_pivots", doors)
+	car.set("window_nodes", windows)
+	car.set("hood_pivot", hood)
+	car.set("trunk_pivot", trunk)
+	car.set("show_touch_panel", show_controls)
 
 func _format_price(index: int) -> String:
 	var prices := ["1,250,000","950,000","4,800,000","3,600,000","18,000,000","22,000,000","420,000","480,000","350,000"]
