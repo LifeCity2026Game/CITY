@@ -22,6 +22,7 @@ var _mission_active := false
 var _mission_name := ""
 var _branch_name := ""
 var _route_points := PackedVector3Array()
+var _map_destinations: Dictionary = {}
 
 func _ready() -> void:
 	_create_unit()
@@ -110,13 +111,27 @@ func _build_panel() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_status)
 
+func set_map_destination(destination_name: String, world_position: Vector3) -> void:
+	_map_destinations[destination_name] = world_position
+	var found := false
+	for i in range(_target_picker.item_count):
+		if _target_picker.get_item_text(i) == destination_name:
+			_target_picker.select(i)
+			found = true
+			break
+	if not found:
+		_target_picker.add_item(destination_name)
+		_target_picker.select(_target_picker.item_count - 1)
+	if is_instance_valid(_status):
+		_status.text = "مقصد از نقشه انتخاب شد: %s. اکنون نوع مأموریت را انتخاب و اعزام کن." % destination_name
+
 func _dispatch_mission() -> void:
 	if _mission_active:
 		_status.text = "یک مأموریت در حال اجراست."
 		return
 	_branch_name = _branch_picker.get_item_text(_branch_picker.selected)
 	var target_name := _target_picker.get_item_text(_target_picker.selected)
-	_target_position = TARGETS[target_name]
+	_target_position = _map_destinations[target_name] if _map_destinations.has(target_name) else TARGETS[target_name]
 	_route_points.clear()
 	_route_points.append(_unit.global_position)
 	_unit.set_meta("route_points", _route_points)
