@@ -21,9 +21,9 @@ const VEHICLES := [
 	{"name":"LEXUS RX","kind":"crossover","transmission":"automatic","length":4.7,"width":1.85,"height":1.72,"color":Color(0.76,0.72,0.58)},
 	{"name":"FERRARI 488","kind":"sports","transmission":"automatic","length":4.5,"width":1.95,"height":1.2,"color":Color(0.82,0.035,0.025)},
 	{"name":"LAMBORGHINI AVENTADOR","kind":"supercar","transmission":"automatic","length":4.55,"width":2.0,"height":1.16,"color":Color(0.88,0.68,0.025)},
-	{"name":"TIBA","kind":"compact","transmission":"manual","length":3.9,"width":1.64,"height":1.45,"color":Color(0.68,0.7,0.72)},
-	{"name":"TIBA 2","kind":"hatchback","transmission":"manual","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62)},
-	{"name":"PRIDE 131","kind":"compact","transmission":"manual","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74)}
+	{"name":"TIBA","kind":"tiba","transmission":"manual","length":3.9,"width":1.64,"height":1.45,"color":Color(0.68,0.7,0.72)},
+	{"name":"TIBA 2","kind":"tiba2","transmission":"manual","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62)},
+	{"name":"PRIDE 131","kind":"pride","transmission":"manual","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74)}
 ]
 
 func _process(_delta: float) -> void:
