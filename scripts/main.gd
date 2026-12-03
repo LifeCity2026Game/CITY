@@ -350,6 +350,7 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 		car.add_child(headlight)
 		headlights.append(headlight)
 	car.set("headlight_nodes", headlights)
+	car.set("steering_wheel", car.get_node_or_null("SteeringWheel"))
 	car.set("hood_pivot", hood)
 	car.set("trunk_pivot", trunk)
 	car.set("show_touch_panel", show_controls)
@@ -426,6 +427,7 @@ func _build_car_model(root: Node3D, data: Dictionary) -> void:
 		var steering_mesh := TorusMesh.new()
 		steering_mesh.inner_radius = 0.105
 		steering_mesh.outer_radius = 0.135
+		steering.name = "SteeringWheel"
 		steering.mesh = steering_mesh
 		steering.material_override = dena_trim
 		steering.position = Vector3(-0.43, 1.02, -0.53)
