@@ -39,6 +39,7 @@ var _amount: LineEdit
 var _target: LineEdit
 var _catalog: OptionButton
 var _service: OptionButton
+var _job_picker: OptionButton
 var _owner_id := "PLAYER-001"
 
 func _ready() -> void:
@@ -133,6 +134,9 @@ func _build_ui() -> void:
 	root.add_child(_catalog)
 	_service = OptionButton.new()
 	root.add_child(_service)
+	_job_picker = OptionButton.new()
+	for job in JOBS: _job_picker.add_item(job)
+	root.add_child(_job_picker)
 	var rows := [
 		[["خرید ملک", _buy_property],["دارایی‌های من", _show_properties]],
 		[["خرید وسیله خانه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
@@ -225,12 +229,14 @@ func _buy_shop_item() -> void:
 func _show_furnishings() -> void:
 	var lines := ["وسایل خانه‌ها:"]
 	for address in _furnishings:
-		lines.append("%s: %s" % [address, ", ".join(_furnishings[address])])
+		var items: Array = _furnishings[address]
+		var item_names := PackedStringArray()
+		for item in items: item_names.append(String(item))
+		lines.append("%s: %s" % [address, ", ".join(item_names)])
 	_set_status("\n".join(lines))
 
 func _apply_job() -> void:
-	var index := _service.selected % JOBS.size()
-	var job: String = JOBS[index]
+	var job: String = JOBS[_job_picker.selected]
 	var entry := {"citizen":_owner_id,"job":job,"status":"در انتظار بررسی"}
 	_job_applications.append(entry)
 	_save_state()
