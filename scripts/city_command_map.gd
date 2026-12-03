@@ -100,7 +100,12 @@ func _draw_map() -> void:
 			_map_canvas.draw_circle(p, 4.0, Color(0.25, 0.82, 0.52))
 	for node in get_tree().get_nodes_in_group("army_units"):
 		if node is Node3D:
-			var p := _world_to_map((node as Node3D).global_position, rect)
+			var unit := node as Node3D
+			var route: PackedVector3Array = unit.get_meta("route_points", PackedVector3Array())
+			if route.size() > 1:
+				for route_index in range(route.size() - 1):
+					_map_canvas.draw_line(_world_to_map(route[route_index], rect), _world_to_map(route[route_index + 1], rect), Color(0.35, 0.72, 1.0), 2.5)
+			var p := _world_to_map(unit.global_position, rect)
 			_map_canvas.draw_circle(p, 6.0, Color(0.25, 0.65, 1.0))
 			_map_canvas.draw_arc(p, 9.0, 0.0, TAU, 24, Color(0.65, 0.82, 1.0), 1.5)
 
