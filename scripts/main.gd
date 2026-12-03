@@ -7,6 +7,7 @@ const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
 const CITY_MAP_SCRIPT = preload("res://scripts/city_command_map.gd")
 const ECONOMY_SCRIPT = preload("res://scripts/economy_system.gd")
 const CITIZEN_REGISTRY_SCRIPT = preload("res://scripts/citizen_registry.gd")
+const CITY_SERVICES_SCRIPT = preload("res://scripts/city_services.gd")
 const MOBILE_JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_build_vehicle_showroom()
 	_build_economy_system()
 	_build_citizen_registry()
+	_build_city_services()
 	_build_npcs()
 	_build_mobile_controls()
 	_build_army_command()
@@ -50,6 +52,12 @@ func _build_city_command_map() -> void:
 	city_map.name = "CityCommandMap"
 	city_map.set_script(CITY_MAP_SCRIPT)
 	add_child(city_map)
+
+func _build_city_services() -> void:
+	var services := Node.new()
+	services.name = "CityServices"
+	services.set_script(CITY_SERVICES_SCRIPT)
+	add_child(services)
 
 func _build_citizen_registry() -> void:
 	var registry := Node.new()
