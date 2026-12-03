@@ -248,8 +248,39 @@ func issue_check(account_id: String, amount: int, pin: String, due_days: int, it
 	_save_state()
 	return check_id
 
+func get_prison_records() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for record in prison_records:
+		result.append(record.duplicate(true))
+	return result
+
+func pardon_prisoner(issuer_id: String) -> bool:
+	if not _is_creator or issuer_id.is_empty():
+		return false
+	var changed := false
+	for i in range(prison_records.size()):
+		var record: Dictionary = prison_records[i]
+		if String(record.get("issuer", "")) == issuer_id and String(record.get("status", "")) != "آزاد":
+			record["status"] = "آزاد"
+			record["release_reason"] = "بخشودگی سازنده"
+			prison_records[i] = record
+			changed = true
+	if changed:
+		_record("بخشودگی زندان", issuer_id, 0, "حکم با مجوز سازنده بخشوده شد")
+		_save_state()
+	return changed
+
 func advance_game_day() -> void:
 	game_day += 1
+	for i in range(prison_records.size()):
+		var record: Dictionary = prison_records[i]
+		if String(record.get("status", "")) != "در حال اجرا":
+			continue
+		record["served_days"] = int(record.get("served_days", 0)) + 1
+		if int(record.get("served_days", 0)) >= int(record.get("sentence_days", 0)):
+			record["status"] = "آزاد"
+			_record("پایان محکومیت", String(record.get("issuer", "")), 0, "پایان مدت حکم")
+		prison_records[i] = record
 	for check_id in _checks:
 		var check: Dictionary = _checks[check_id]
 		if String(check.status) != "در انتظار" or int(check.due_day) > game_day:
@@ -267,7 +298,7 @@ func advance_game_day() -> void:
 		else:
 			check.status = "برگشتی"
 			var sentence_days := int(ceil(float(check.amount) / 100000.0))
-			prison_records.append({"issuer": String(check.issuer), "check": String(check_id), "amount": int(check.amount), "sentence_days": sentence_days, "served_days": 0, "status": "در انتظار رسیدگی"})
+			prison_records.append({"issuer": String(check.issuer), "check": String(check_id), "amount": int(check.amount), "sentence_days": sentence_days, "served_days": 0, "status": "در حال اجرا"})
 			_record("چک برگشتی", String(check.issuer), int(check.amount), "چک %s | کالا: %s | حکم: %d روز بازی" % [check_id, String(check.item), sentence_days])
 		check_status_changed.emit(String(check_id), String(check.status))
 	for order in online_orders:
