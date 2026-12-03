@@ -70,6 +70,11 @@ func _world_to_map(pos: Vector3, rect: Rect2) -> Vector2:
 	var y := remap(pos.z, -WORLD_LIMIT, WORLD_LIMIT, rect.position.y + 14.0, rect.end.y - 14.0)
 	return Vector2(x, y)
 
+func _map_to_world(point: Vector2, rect: Rect2) -> Vector3:
+	var x := remap(point.x, rect.position.x + 14.0, rect.end.x - 14.0, -WORLD_LIMIT, WORLD_LIMIT)
+	var z := remap(point.y, rect.position.y + 14.0, rect.end.y - 14.0, -WORLD_LIMIT, WORLD_LIMIT)
+	return Vector3(x, 0.0, z)
+
 func _draw_map() -> void:
 	if not is_instance_valid(_map_canvas):
 		return
@@ -136,7 +141,9 @@ func _on_map_input(event: InputEvent) -> void:
 				nearest_distance = distance
 				nearest_group = group_name
 	if nearest == null:
-		_info_label.text = "موردی در این نقطه ثبت نشده است."
+		var free_destination := _map_to_world(selected_position, rect)
+		_info_label.text = "مقصد انتخاب‌شده روی نقشه: %s" % str(free_destination)
+		destination_selected.emit("نقطه انتخابی نقشه", free_destination)
 	elif nearest_group == "citizens":
 		_info_label.text = "شهروند: %s\n%s" % [nearest.name, str(nearest.get_meta("citizen_info", "اطلاعات ثبت نشده"))]
 	elif nearest_group == "army_units":
