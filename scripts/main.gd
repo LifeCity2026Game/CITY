@@ -142,18 +142,7 @@ func _build_world() -> void:
 			building.position = Vector3(px, height / 2.0, pz)
 			building.add_to_group("city_buildings")
 			add_child(building)
-			var building_mesh := MeshInstance3D.new()
-			var box_mesh := BoxMesh.new()
-			box_mesh.size = Vector3(width, height, 11)
-			building_mesh.mesh = box_mesh
-			building_mesh.material_override = _material(color)
-			building.add_child(building_mesh)
-			var building_collision := CollisionShape3D.new()
-			var building_shape := BoxShape3D.new()
-			building_shape.size = box_mesh.size
-			building_collision.shape = building_shape
-			building.add_child(building_collision)
-			_add_building_facade_details(building, width, height, 11.0)
+			_build_interior_building(building, width, height, 11.0, color)
 
 	_add_service("BANK CENTRAL", Vector3(-29, 4, 28), Color(0.72, 0.61, 0.25))
 	_add_service("CITY BANK", Vector3(29, 4, 28), Color(0.2, 0.48, 0.76))
@@ -166,18 +155,7 @@ func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
 	service.position = pos
 	service.add_to_group("city_buildings")
 	add_child(service)
-	var mesh_instance := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(17, 8, 13)
-	mesh_instance.mesh = mesh
-	mesh_instance.material_override = _material(color)
-	service.add_child(mesh_instance)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = mesh.size
-	collision.shape = shape
-	service.add_child(collision)
-	_add_building_facade_details(service, 17.0, 8.0, 13.0)
+	_build_interior_building(service, 17.0, 8.0, 13.0, color)
 	var label := Label3D.new()
 	label.text = label_text
 	label.position = pos + Vector3(0, 5.2, 6.7)
@@ -185,36 +163,57 @@ func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
 	label.modulate = Color.WHITE
 	add_child(label)
 
-func _add_building_facade_details(building: Node3D, width: float, height: float, depth: float) -> void:
-	var glass := _material(Color(0.055, 0.16, 0.24), 0.35, 0.18)
-	var frame := _material(Color(0.28, 0.31, 0.34), 0.45, 0.38)
-	var columns := 2 if width < 13.0 else 3
-	var rows := mini(4, maxi(1, int(height / 4.0)))
-	for row in range(rows):
-		for column in range(columns):
-			var x := (float(column) - float(columns - 1) * 0.5) * (width / float(columns + 0.5))
-			var y := -height * 0.5 + 2.0 + float(row) * 3.2
-			var window := MeshInstance3D.new()
-			var window_mesh := BoxMesh.new()
-			window_mesh.size = Vector3(1.05, 1.45, 0.08)
-			window.mesh = window_mesh
-			window.material_override = glass
-			window.position = Vector3(x, y, depth * 0.5 + 0.055)
-			building.add_child(window)
-			var sill := MeshInstance3D.new()
-			var sill_mesh := BoxMesh.new()
-			sill_mesh.size = Vector3(1.18, 0.09, 0.16)
-			sill.mesh = sill_mesh
-			sill.material_override = frame
-			sill.position = window.position + Vector3(0, -0.78, 0.0)
-			building.add_child(sill)
-	var roof_trim := MeshInstance3D.new()
-	var trim_mesh := BoxMesh.new()
-	trim_mesh.size = Vector3(width + 0.25, 0.22, depth + 0.25)
-	roof_trim.mesh = trim_mesh
-	roof_trim.material_override = frame
-	roof_trim.position.y = height * 0.5 + 0.11
-	building.add_child(roof_trim)
+func _build_interior_building(building: Node3D, width: float, height: float, depth: float, wall_color: Color) -> void:
+	# The front is deliberately glazed and the interior is built as real 3D geometry.
+	var floors := maxi(1, int(floor(height / 3.4)))
+	var wall := _material(wall_color.darkened(0.18), 0.05, 0.82)
+	var floor_mat := _material(Color(0.48, 0.47, 0.43), 0.0, 0.9)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.22, 0.55, 0.72, 0.22)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var frame := _material(Color(0.16, 0.19, 0.22), 0.55, 0.35)
+	# Rear and side walls leave the front open behind transparent glazing.
+	_add_box(building, "Rear wall", Vector3(0, 0, -depth * 0.5), Vector3(width, height, 0.28), wall, true)
+	_add_box(building, "Left wall", Vector3(-width * 0.5, 0, 0), Vector3(0.28, height, depth), wall, true)
+	_add_box(building, "Right wall", Vector3(width * 0.5, 0, 0), Vector3(0.28, height, depth), wall, true)
+	_add_box(building, "Roof", Vector3(0, height * 0.5, 0), Vector3(width, 0.28, depth), wall, true)
+	_add_box(building, "Foundation", Vector3(0, -height * 0.5, 0), Vector3(width, 0.3, depth), wall, true)
+	# Floor slabs and visible furniture on every level.
+	for level in range(floors):
+		var y := -height * 0.5 + 0.22 + float(level) * (height / float(floors))
+		_add_box(building, "Interior floor %d" % level, Vector3(0, y, 0), Vector3(width - 0.5, 0.12, depth - 0.5), floor_mat, false)
+		var desk_color := _material(Color(0.32, 0.19, 0.11), 0.0, 0.72)
+		var desk_y := y + 0.48
+		_add_box(building, "Interior desk %d" % level, Vector3(-width * 0.2, desk_y, -0.15), Vector3(minf(2.2, width * 0.25), 0.12, 0.85), desk_color, false)
+		_add_box(building, "Interior counter %d" % level, Vector3(width * 0.22, desk_y, -0.8), Vector3(minf(1.7, width * 0.2), 0.85, 0.12), wall, false)
+		_add_box(building, "Interior cabinet %d" % level, Vector3(width * 0.28, y + 0.75, depth * 0.22), Vector3(0.55, 1.0, 0.42), frame, false)
+		var lamp := OmniLight3D.new()
+		lamp.name = "InteriorLight_%d" % level
+		lamp.position = Vector3(0, y + 2.4, 0)
+		lamp.light_color = Color(1.0, 0.82, 0.62)
+		lamp.light_energy = 0.45
+		lamp.omni_range = 7.0
+		lamp.shadow_enabled = false
+		building.add_child(lamp)
+		if level > 0:
+			_add_box(building, "Partition %d" % level, Vector3(0, y + 1.1, -depth * 0.18), Vector3(width * 0.48, 2.2, 0.12), wall, false)
+	# Transparent front facade: rooms and furniture remain visible from outside.
+	var front := MeshInstance3D.new()
+	front.name = "TransparentFrontFacade"
+	var front_mesh := BoxMesh.new()
+	front_mesh.size = Vector3(width - 0.25, height - 0.35, 0.07)
+	front.mesh = front_mesh
+	front.material_override = glass
+	front.position = Vector3(0, 0, depth * 0.5 - 0.04)
+	building.add_child(front)
+	for x in [-width * 0.5 + 0.16, 0.0, width * 0.5 - 0.16]:
+		_add_box(building, "Facade frame", Vector3(x, 0, depth * 0.5 + 0.02), Vector3(0.12, height, 0.16), frame, false)
+	for level in range(floors + 1):
+		var yline := -height * 0.5 + float(level) * (height / float(floors))
+		_add_box(building, "Facade floor mullion", Vector3(0, yline, depth * 0.5 + 0.025), Vector3(width, 0.10, 0.16), frame, false)
+	_add_box(building, "Roof trim", Vector3(0, height * 0.5 + 0.12, 0), Vector3(width + 0.3, 0.22, depth + 0.3), frame, false)
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
