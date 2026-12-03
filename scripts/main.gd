@@ -334,18 +334,10 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 			pivot.add_child(panel)
 			doors[row + suffix] = pivot
 
-	var windows := {}
-	for side in [-1.0, 1.0]:
-		var suffix := "left" if side < 0.0 else "right"
-		var pane := MeshInstance3D.new()
-		pane.name = suffix.capitalize() + "WindowPane"
-		var pane_mesh := BoxMesh.new()
-		pane_mesh.size = Vector3(0.025, 0.29, length * 0.34)
-		pane.mesh = pane_mesh
-		pane.material_override = _material(Color(0.055, 0.12, 0.17), 0.25, 0.12)
-		pane.position = Vector3(side * width * 0.397, 1.02, -0.12)
-		car.add_child(pane)
-		windows[suffix] = pane
+	var windows := {
+		"left": car.get_node_or_null("LeftWindowGroup"),
+		"right": car.get_node_or_null("RightWindowGroup")
+	}
 
 	var hood := Node3D.new()
 	hood.name = "HoodPivot"
