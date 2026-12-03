@@ -382,6 +382,11 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 	car.set("steering_wheel", car.get_node_or_null("SteeringWheel"))
 	car.set("cabin_fan", car.get_node_or_null("CabinVentFan"))
 	car.set("transmission_mode", String(data.get("transmission", "manual")))
+	var wheel_nodes: Array[Node3D] = []
+	for child in car.get_children():
+		if child is Node3D and String(child.name).begins_with("Wheel_"):
+			wheel_nodes.append(child)
+	car.set("wheel_nodes", wheel_nodes)
 	car.set("hood_pivot", hood)
 	car.set("trunk_pivot", trunk)
 	car.set("show_touch_panel", show_controls)
