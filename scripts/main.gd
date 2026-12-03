@@ -5,6 +5,7 @@ const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
 const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
 const CITY_MAP_SCRIPT = preload("res://scripts/city_command_map.gd")
+const ECONOMY_SCRIPT = preload("res://scripts/economy_system.gd")
 var player: CharacterBody3D
 
 const VEHICLES := [
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_build_mobile_controls()
 	_build_army_command()
 	_build_city_command_map()
+	_build_economy_system()
 
 func _build_army_command() -> void:
 	var command := Node3D.new()
@@ -39,6 +41,12 @@ func _build_city_command_map() -> void:
 	city_map.name = "CityCommandMap"
 	city_map.set_script(CITY_MAP_SCRIPT)
 	add_child(city_map)
+
+func _build_economy_system() -> void:
+	var economy := Node.new()
+	economy.name = "EconomySystem"
+	economy.set_script(ECONOMY_SCRIPT)
+	add_child(economy)
 
 func _material(color: Color, metallic: float = 0.0, roughness: float = 0.72) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
