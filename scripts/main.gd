@@ -319,7 +319,7 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 	var doors := {}
 	for side in [-1.0, 1.0]:
 		var suffix := "L" if side < 0.0 else "R"
-		for row in ["front", "rear"]:
+		for row in (["front"] if String(data.get("kind", "")) in ["sports", "supercar"] else ["front", "rear"]):
 			var pivot := Node3D.new()
 			pivot.name = row + suffix + "DoorPivot"
 			var z_pos := -length * 0.19 if row == "front" else length * 0.19
@@ -388,6 +388,8 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 		headlights.append(headlight)
 	car.set("headlight_nodes", headlights)
 	car.set("steering_wheel", car.get_node_or_null("SteeringWheel"))
+	car.set("cabin_fan", car.get_node_or_null("CabinVentFan"))
+	car.set("transmission_mode", String(data.get("transmission", "manual")))
 	car.set("hood_pivot", hood)
 	car.set("trunk_pivot", trunk)
 	car.set("show_touch_panel", show_controls)
