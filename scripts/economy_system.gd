@@ -13,6 +13,9 @@ const REAL_SECONDS_PER_GAME_DAY := 1440.0
 const SAVE_PATH := "user://lifecity_economy.cfg"
 
 var game_day := 1
+var state_treasury := 0
+var prison_records: Array[Dictionary] = []
+var online_orders: Array[Dictionary] = []
 var _day_seconds := 0.0
 var _accounts: Dictionary = {}
 var _checks: Dictionary = {}
@@ -73,6 +76,9 @@ func _verify_pin(account_id: String, pin: String) -> bool:
 func _save_state() -> void:
 	var config := ConfigFile.new()
 	config.set_value("economy", "game_day", game_day)
+	config.set_value("economy", "state_treasury", state_treasury)
+	config.set_value("economy", "prison_records", prison_records)
+	config.set_value("economy", "online_orders", online_orders)
 	config.set_value("economy", "accounts", _accounts)
 	config.set_value("economy", "checks", _checks)
 	config.set_value("economy", "ledger", _ledger)
@@ -84,6 +90,9 @@ func _load_state() -> void:
 	if config.load(SAVE_PATH) != OK:
 		return
 	game_day = int(config.get_value("economy", "game_day", 1))
+	state_treasury = int(config.get_value("economy", "state_treasury", 0))
+	prison_records = config.get_value("economy", "prison_records", [])
+	online_orders = config.get_value("economy", "online_orders", [])
 	_accounts = config.get_value("economy", "accounts", {})
 	_checks = config.get_value("economy", "checks", {})
 	_ledger = config.get_value("economy", "ledger", [])
@@ -181,6 +190,7 @@ func purchase(account_id: String, amount: int, pin: String, item_name: String) -
 		account.balance = int(account.balance) - amount
 	var tax := int(round(float(amount) * PURCHASE_TAX_RATE))
 	_record("خرید", account_id, amount, item_name)
+	state_treasury += tax
 	_record("مالیات خرید", "STATE-TREASURY", tax, "۱۰٪ مالیات از خرید: %s" % item_name)
 	balance_changed.emit(account_id, int(account.balance))
 	return true
@@ -219,8 +229,14 @@ func advance_game_day() -> void:
 			_record("وصول چک", String(check.issuer), int(check.amount), String(check_id))
 		else:
 			check.status = "برگشتی"
-			_record("چک برگشتی", String(check.issuer), int(check.amount), "چک %s | کالا: %s" % [check_id, String(check.item)])
+			var sentence_days := int(ceil(float(check.amount) / 100000.0))
+			prison_records.append({"issuer": String(check.issuer), "check": String(check_id), "amount": int(check.amount), "sentence_days": sentence_days, "served_days": 0, "status": "در انتظار رسیدگی"})
+			_record("چک برگشتی", String(check.issuer), int(check.amount), "چک %s | کالا: %s | حکم: %d روز بازی" % [check_id, String(check.item), sentence_days])
 		check_status_changed.emit(String(check_id), String(check.status))
+	for order in online_orders:
+		if String(order.status) == "در انتظار تحویل" and int(order.delivery_day) <= game_day:
+			order.status = "تحویل‌شده"
+			_record("تحویل سفارش", String(order.account), 0, "%s | %s" % [String(order.id), String(order.item)])
 	_save_state()
 
 func get_balance(account_id: String) -> int:
@@ -287,7 +303,6 @@ func _build_economy_ui() -> void:
 	column.add_child(_status)
 	_amount_input = LineEdit.new()
 	_amount_input.placeholder_text = "مبلغ به سکه"
-	_amount_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	column.add_child(_amount_input)
 	_pin_input = LineEdit.new()
 	_pin_input.placeholder_text = "رمز چهاررقمی حساب آزمایشی: 1234"
@@ -302,9 +317,11 @@ func _build_economy_ui() -> void:
 		_check_days.add_item("%d روز مهلت چک" % day_count)
 	column.add_child(_check_days)
 	_add_action_row(column, [["موجودی", _refresh_balance], ["گردش حساب", _show_statement]])
+	_add_action_row(column, [["افتتاح حساب", _ui_open_account], ["خزانه دولت", _show_treasury]])
 	_add_action_row(column, [["واریز آزمایشی", _ui_deposit], ["برداشت", _ui_withdraw]])
 	_add_action_row(column, [["انتقال اینترنتی", _ui_transfer], ["خرید با مالیات ۱۰٪", _ui_purchase]])
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["وضعیت چک‌ها", _show_checks]])
+	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
 	open_button.pressed.connect(func():
 		_panel.visible = not _panel.visible
 		_refresh_balance()
@@ -323,6 +340,31 @@ func _add_action_row(parent: VBoxContainer, actions: Array) -> void:
 
 func _input_amount() -> int:
 	return int(_amount_input.text) if _amount_input.text.is_valid_int() else 0
+
+func _ui_open_account() -> void:
+	var account_id := open_account(_account_owner, _pin_input.text)
+	if account_id.is_empty():
+		_set_status("افتتاح حساب ناموفق: رمز باید چهاررقمی باشد و سقف شش حساب رعایت شود.")
+		return
+	_account_picker.add_item(account_id)
+	_account_picker.select(_account_picker.item_count - 1)
+	_active_account = account_id
+	_set_status("حساب جدید ساخته شد: %s" % account_id)
+
+func _show_treasury() -> void:
+	_set_status("خزانه دولت: %s سکه | مالیات خرید: ۱۰٪" % _format_number(state_treasury))
+
+func _ui_online_order() -> void:
+	var item := _target_input.text.strip_edges()
+	if item.is_empty():
+		item = "سفارش فروشگاه اینترنتی"
+	_set_status("سفارش ثبت شد و فردا تحویل می‌شود." if place_online_order(_active_account, _input_amount(), _pin_input.text, item) else "ثبت سفارش ناموفق: موجودی یا رمز را بررسی کنید.")
+
+func _show_prison() -> void:
+	var lines := ["سوابق چک برگشتی و احکام:"]
+	for record in prison_records:
+		lines.append("%s | %d سکه | %d روز بازی | %s" % [record.issuer, int(record.amount), int(record.sentence_days), record.status])
+	_set_status("\n".join(lines))
 
 func _ui_deposit() -> void:
 	var amount := _input_amount()
