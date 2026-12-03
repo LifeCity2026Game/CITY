@@ -1,0 +1,373 @@
+extends Node
+class_name LifeCityEconomy
+
+signal balance_changed(account_id: String, balance: int)
+signal transaction_recorded(record: Dictionary)
+signal check_status_changed(check_id: String, status: String)
+
+const STARTING_BALANCE := 10000
+const PURCHASE_TAX_RATE := 0.10
+const MAX_ACCOUNTS := 6
+const MAX_ONLINE_TRANSFER := 100000
+const REAL_SECONDS_PER_GAME_DAY := 1440.0
+const SAVE_PATH := "user://lifecity_economy.cfg"
+
+var game_day := 1
+var _day_seconds := 0.0
+var _accounts: Dictionary = {}
+var _checks: Dictionary = {}
+var _ledger: Array[Dictionary] = []
+var _active_account := "PLAYER-001"
+var _account_owner := "بازیکن"
+var _pin_salt := ""
+var _is_creator := false
+var _panel: PanelContainer
+var _status: Label
+var _account_picker: OptionButton
+var _amount_input: LineEdit
+var _pin_input: LineEdit
+var _target_input: LineEdit
+var _check_days: OptionButton
+
+func _ready() -> void:
+	_load_state()
+	if _accounts.is_empty():
+		_create_initial_account()
+	_build_economy_ui()
+	_set_status("حساب آزمایشی آماده است. موجودی فقط در اینترنت‌بانک نمایش داده می‌شود.")
+
+func _process(delta: float) -> void:
+	_day_seconds += delta
+	if _day_seconds >= REAL_SECONDS_PER_GAME_DAY:
+		_day_seconds -= REAL_SECONDS_PER_GAME_DAY
+		advance_game_day()
+
+func _create_initial_account() -> void:
+	var salt := Crypto.generate_random_bytes(16).hex_encode()
+	_accounts["PLAYER-001"] = {
+		"owner": _account_owner,
+		"number": 1,
+		"balance": STARTING_BALANCE,
+		"pin_salt": salt,
+		"pin_hash": _hash_pin("1234", salt),
+		"creator": false,
+		"active": true
+	}
+	_active_account = "PLAYER-001"
+	_save_state()
+	_record("افتتاح حساب", _active_account, STARTING_BALANCE, "موجودی آغازین حساب آزمایشی")
+
+func _hash_pin(pin: String, salt: String) -> String:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(salt.to_utf8_buffer())
+	context.update(pin.to_utf8_buffer())
+	return context.finish().hex_encode()
+
+func _verify_pin(account_id: String, pin: String) -> bool:
+	if not _accounts.has(account_id):
+		return false
+	var account: Dictionary = _accounts[account_id]
+	return _hash_pin(pin, String(account.pin_salt)) == String(account.pin_hash)
+
+func _save_state() -> void:
+	var config := ConfigFile.new()
+	config.set_value("economy", "game_day", game_day)
+	config.set_value("economy", "accounts", _accounts)
+	config.set_value("economy", "checks", _checks)
+	config.set_value("economy", "ledger", _ledger)
+	config.set_value("economy", "active_account", _active_account)
+	config.save(SAVE_PATH)
+
+func _load_state() -> void:
+	var config := ConfigFile.new()
+	if config.load(SAVE_PATH) != OK:
+		return
+	game_day = int(config.get_value("economy", "game_day", 1))
+	_accounts = config.get_value("economy", "accounts", {})
+	_checks = config.get_value("economy", "checks", {})
+	_ledger = config.get_value("economy", "ledger", [])
+	_active_account = String(config.get_value("economy", "active_account", "PLAYER-001"))
+
+func _record(kind: String, account_id: String, amount: int, details: String) -> void:
+	var record := {
+		"id": "TX-%06d" % (_ledger.size() + 1),
+		"day": game_day,
+		"type": kind,
+		"account": account_id,
+		"amount": amount,
+		"details": details
+	}
+	_ledger.append(record)
+	transaction_recorded.emit(record)
+	_save_state()
+
+func open_account(owner: String, pin: String) -> String:
+	if pin.length() != 4 or not pin.is_valid_int():
+		return ""
+	var owner_count := 0
+	for account_id in _accounts:
+		if String(_accounts[account_id].owner) == owner:
+			owner_count += 1
+	if owner_count >= MAX_ACCOUNTS:
+		return ""
+	var number := owner_count + 1
+	var account_id := "ACC-%04d-%02d" % [int(Time.get_unix_time_from_system()) % 10000, number]
+	while _accounts.has(account_id):
+		account_id += "X"
+	var salt := Crypto.generate_random_bytes(16).hex_encode()
+	_accounts[account_id] = {
+		"owner": owner,
+		"number": number,
+		"balance": 0,
+		"pin_salt": salt,
+		"pin_hash": _hash_pin(pin, salt),
+		"creator": false,
+		"active": true
+	}
+	_record("افتتاح حساب", account_id, 0, "افتتاح حساب شماره %d" % number)
+	return account_id
+
+func deposit(account_id: String, amount: int, pin: String) -> bool:
+	if amount <= 0 or not _verify_pin(account_id, pin):
+		return false
+	_accounts[account_id].balance = int(_accounts[account_id].balance) + amount
+	_record("واریز", account_id, amount, "واریز به حساب")
+	balance_changed.emit(account_id, int(_accounts[account_id].balance))
+	return true
+
+func withdraw(account_id: String, amount: int, pin: String, in_person: bool = false) -> bool:
+	if amount <= 0 or not _verify_pin(account_id, pin):
+		return false
+	if amount > MAX_ONLINE_TRANSFER and not in_person:
+		return false
+	var account: Dictionary = _accounts[account_id]
+	if not bool(account.creator) and int(account.balance) < amount:
+		return false
+	if not bool(account.creator):
+		account.balance = int(account.balance) - amount
+		_record("برداشت", account_id, amount, "برداشت حضوری" if in_person else "برداشت اینترنتی")
+	else:
+		_record("برداشت سازنده", account_id, amount, "حساب نامحدود سازنده")
+	balance_changed.emit(account_id, int(account.balance))
+	return true
+
+func transfer(from_id: String, to_id: String, amount: int, pin: String, in_person: bool = false) -> bool:
+	if amount <= 0 or not _accounts.has(to_id) or not _verify_pin(from_id, pin):
+		return false
+	if amount > MAX_ONLINE_TRANSFER and not in_person:
+		return false
+	var source: Dictionary = _accounts[from_id]
+	if not bool(source.creator) and int(source.balance) < amount:
+		return false
+	if not bool(source.creator):
+		source.balance = int(source.balance) - amount
+	var target: Dictionary = _accounts[to_id]
+	if not bool(target.creator):
+		target.balance = int(target.balance) + amount
+	_record("انتقال خروجی", from_id, amount, "انتقال به %s" % to_id)
+	_record("انتقال ورودی", to_id, amount, "دریافت از %s" % from_id)
+	balance_changed.emit(from_id, int(source.balance))
+	balance_changed.emit(to_id, int(target.balance))
+	return true
+
+func purchase(account_id: String, amount: int, pin: String, item_name: String) -> bool:
+	if amount <= 0 or not _verify_pin(account_id, pin):
+		return false
+	var account: Dictionary = _accounts[account_id]
+	if not bool(account.creator) and int(account.balance) < amount:
+		return false
+	if not bool(account.creator):
+		account.balance = int(account.balance) - amount
+	var tax := int(round(float(amount) * PURCHASE_TAX_RATE))
+	_record("خرید", account_id, amount, item_name)
+	_record("مالیات خرید", "STATE-TREASURY", tax, "۱۰٪ مالیات از خرید: %s" % item_name)
+	balance_changed.emit(account_id, int(account.balance))
+	return true
+
+func issue_check(account_id: String, amount: int, pin: String, due_days: int, item_name: String = "") -> String:
+	if amount <= 0 or due_days < 1 or due_days > 10 or not _verify_pin(account_id, pin):
+		return ""
+	if int(_accounts[account_id].number) != 1:
+		return ""
+	var check_id := "CHK-%06d" % (randi() % 1000000)
+	while _checks.has(check_id):
+		check_id = "CHK-%06d" % (randi() % 1000000)
+	_checks[check_id] = {
+		"id": check_id,
+		"issuer": account_id,
+		"amount": amount,
+		"due_day": game_day + due_days,
+		"status": "در انتظار",
+		"item": item_name
+	}
+	_record("صدور چک", account_id, amount, "%s | سررسید روز %d" % [check_id, game_day + due_days])
+	_save_state()
+	return check_id
+
+func advance_game_day() -> void:
+	game_day += 1
+	for check_id in _checks:
+		var check: Dictionary = _checks[check_id]
+		if String(check.status) != "در انتظار" or int(check.due_day) > game_day:
+			continue
+		var issuer: Dictionary = _accounts[check.issuer]
+		if bool(issuer.creator) or int(issuer.balance) >= int(check.amount):
+			if not bool(issuer.creator):
+				issuer.balance = int(issuer.balance) - int(check.amount)
+			check.status = "پاس‌شده"
+			_record("وصول چک", String(check.issuer), int(check.amount), String(check_id))
+		else:
+			check.status = "برگشتی"
+			_record("چک برگشتی", String(check.issuer), int(check.amount), "چک %s | کالا: %s" % [check_id, String(check.item)])
+		check_status_changed.emit(String(check_id), String(check.status))
+	_save_state()
+
+func get_balance(account_id: String) -> int:
+	if not _accounts.has(account_id):
+		return 0
+	return int(_accounts[account_id].balance)
+
+func get_statement(account_id: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for row in _ledger:
+		if String(row.account) == account_id:
+			rows.append(row)
+	return rows
+
+func get_check_list() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for check_id in _checks:
+		rows.append(_checks[check_id])
+	return rows
+
+func set_creator_authorized(authorized: bool) -> void:
+	# Production must replace this with authenticated server-side role checks.
+	_is_creator = authorized
+
+func _build_economy_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "EconomyUI"
+	add_child(layer)
+	var open_button := Button.new()
+	open_button.text = "بانک و اقتصاد"
+	open_button.position = Vector2(18, 74)
+	open_button.custom_minimum_size = Vector2(190, 48)
+	layer.add_child(open_button)
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel.offset_left = 28
+	_panel.offset_top = 76
+	_panel.offset_right = -28
+	_panel.offset_bottom = -28
+	_panel.visible = false
+	layer.add_child(_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	_panel.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var heading := Label.new()
+	heading.text = "اینترنت‌بانک و اقتصاد شهر"
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(heading)
+	var close := Button.new()
+	close.text = "بستن"
+	close.pressed.connect(func(): _panel.visible = false)
+	header.add_child(close)
+	_account_picker = OptionButton.new()
+	_account_picker.add_item("PLAYER-001")
+	_account_picker.item_selected.connect(func(index: int):
+		_active_account = _account_picker.get_item_text(index)
+		_refresh_balance()
+	)
+	column.add_child(_account_picker)
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_status)
+	_amount_input = LineEdit.new()
+	_amount_input.placeholder_text = "مبلغ به سکه"
+	_amount_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	column.add_child(_amount_input)
+	_pin_input = LineEdit.new()
+	_pin_input.placeholder_text = "رمز چهاررقمی حساب آزمایشی: 1234"
+	_pin_input.secret = true
+	_pin_input.max_length = 4
+	column.add_child(_pin_input)
+	_target_input = LineEdit.new()
+	_target_input.placeholder_text = "شناسه حساب مقصد یا نام کالا"
+	column.add_child(_target_input)
+	_check_days = OptionButton.new()
+	for day_count in range(1, 11):
+		_check_days.add_item("%d روز مهلت چک" % day_count)
+	column.add_child(_check_days)
+	_add_action_row(column, [["موجودی", _refresh_balance], ["گردش حساب", _show_statement]])
+	_add_action_row(column, [["واریز آزمایشی", _ui_deposit], ["برداشت", _ui_withdraw]])
+	_add_action_row(column, [["انتقال اینترنتی", _ui_transfer], ["خرید با مالیات ۱۰٪", _ui_purchase]])
+	_add_action_row(column, [["صدور چک", _ui_issue_check], ["وضعیت چک‌ها", _show_checks]])
+	open_button.pressed.connect(func():
+		_panel.visible = not _panel.visible
+		_refresh_balance()
+	)
+
+func _add_action_row(parent: VBoxContainer, actions: Array) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	for action in actions:
+		var button := Button.new()
+		button.text = String(action[0])
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(0, 40)
+		button.pressed.connect(action[1])
+		row.add_child(button)
+
+func _input_amount() -> int:
+	return int(_amount_input.text) if _amount_input.text.is_valid_int() else 0
+
+func _ui_deposit() -> void:
+	var amount := _input_amount()
+	_set_status("واریز انجام شد." if deposit(_active_account, amount, _pin_input.text) else "واریز ناموفق: مبلغ یا رمز را بررسی کنید.")
+
+func _ui_withdraw() -> void:
+	var amount := _input_amount()
+	_set_status("برداشت انجام شد." if withdraw(_active_account, amount, _pin_input.text) else "برداشت ناموفق یا نیازمند مراجعه حضوری است.")
+
+func _ui_transfer() -> void:
+	var amount := _input_amount()
+	_set_status("انتقال انجام شد." if transfer(_active_account, _target_input.text.strip_edges(), amount, _pin_input.text) else "انتقال ناموفق؛ حساب مقصد، موجودی یا سقف ۱۰۰هزار را بررسی کنید.")
+
+func _ui_purchase() -> void:
+	var amount := _input_amount()
+	var item := _target_input.text.strip_edges()
+	if item.is_empty():
+		item = "خرید فروشگاهی"
+	_set_status("خرید ثبت شد؛ ۱۰٪ مالیات به خزانه رفت." if purchase(_active_account, amount, _pin_input.text, item) else "خرید ناموفق: موجودی یا رمز کافی نیست.")
+
+func _ui_issue_check() -> void:
+	var check_id := issue_check(_active_account, _input_amount(), _pin_input.text, _check_days.selected + 1, _target_input.text)
+	_set_status("چک صادر شد: %s" % check_id if not check_id.is_empty() else "صدور چک ناموفق؛ فقط حساب شماره ۱ و مهلت ۱ تا ۱۰ روز مجاز است.")
+
+func _refresh_balance() -> void:
+	if _accounts.has(_active_account):
+		_set_status("حساب: %s | موجودی: %s سکه | روز بازی: %d" % [_active_account, _format_number(get_balance(_active_account)), game_day])
+
+func _show_statement() -> void:
+	var rows := get_statement(_active_account)
+	var lines := ["گردش حساب:"]
+	for i in range(maxi(0, rows.size() - 6), rows.size()):
+		var row: Dictionary = rows[i]
+		lines.append("%s | %s | %s سکه" % [row.type, row.details, _format_number(int(row.amount))])
+	_set_status("\n".join(lines))
+
+func _show_checks() -> void:
+	var lines := ["وضعیت چک‌ها:"]
+	for check in get_check_list():
+		lines.append("%s | %s | %s سکه" % [check.id, check.status, _format_number(int(check.amount))])
+	_set_status("\n".join(lines))
+
+func _set_status(message: String) -> void:
+	if is_instance_valid(_status):
+		_status.text = message
+
+func _format_number(value: int) -> String:
+	return String.num_int64(value)
