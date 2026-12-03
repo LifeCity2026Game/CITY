@@ -136,6 +136,7 @@ func _build_world() -> void:
 			building_shape.size = box_mesh.size
 			building_collision.shape = building_shape
 			building.add_child(building_collision)
+			_add_building_facade_details(building, width, height, 11.0)
 
 	_add_service("BANK CENTRAL", Vector3(-29, 4, 28), Color(0.72, 0.61, 0.25))
 	_add_service("CITY BANK", Vector3(29, 4, 28), Color(0.2, 0.48, 0.76))
@@ -159,12 +160,44 @@ func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
 	shape.size = mesh.size
 	collision.shape = shape
 	service.add_child(collision)
+	_add_building_facade_details(service, 17.0, 8.0, 13.0)
 	var label := Label3D.new()
 	label.text = label_text
 	label.position = pos + Vector3(0, 5.2, 6.7)
 	label.font_size = 32
 	label.modulate = Color.WHITE
 	add_child(label)
+
+func _add_building_facade_details(building: Node3D, width: float, height: float, depth: float) -> void:
+	var glass := _material(Color(0.055, 0.16, 0.24), 0.35, 0.18)
+	var frame := _material(Color(0.28, 0.31, 0.34), 0.45, 0.38)
+	var columns := 2 if width < 13.0 else 3
+	var rows := mini(4, maxi(1, int(height / 4.0)))
+	for row in range(rows):
+		for column in range(columns):
+			var x := (float(column) - float(columns - 1) * 0.5) * (width / float(columns + 0.5))
+			var y := -height * 0.5 + 2.0 + float(row) * 3.2
+			var window := MeshInstance3D.new()
+			var window_mesh := BoxMesh.new()
+			window_mesh.size = Vector3(1.05, 1.45, 0.08)
+			window.mesh = window_mesh
+			window.material_override = glass
+			window.position = Vector3(x, y, depth * 0.5 + 0.055)
+			building.add_child(window)
+			var sill := MeshInstance3D.new()
+			var sill_mesh := BoxMesh.new()
+			sill_mesh.size = Vector3(1.18, 0.09, 0.16)
+			sill.mesh = sill_mesh
+			sill.material_override = frame
+			sill.position = window.position + Vector3(0, -0.78, 0.0)
+			building.add_child(sill)
+	var roof_trim := MeshInstance3D.new()
+	var trim_mesh := BoxMesh.new()
+	trim_mesh.size = Vector3(width + 0.25, 0.22, depth + 0.25)
+	roof_trim.mesh = trim_mesh
+	roof_trim.material_override = frame
+	roof_trim.position.y = height * 0.5 + 0.11
+	building.add_child(roof_trim)
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
@@ -430,17 +463,6 @@ func _build_mobile_controls() -> void:
 	enter_button.pressed.connect(_toggle_vehicle_entry)
 	layer.add_child(enter_button)
 
-	var economy_button := Button.new()
-	economy_button.text = "بانک و اقتصاد"
-	economy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	economy_button.position = Vector2(18, 78)
-	economy_button.size = Vector2(150, 44)
-	economy_button.pressed.connect(func():
-		var economy_node := get_node_or_null("EconomySystem")
-		if economy_node != null and economy_node.has_method("toggle_panel"):
-			economy_node.toggle_panel()
-	)
-	layer.add_child(economy_button)
 
 func _toggle_vehicle_entry() -> void:
 	if is_instance_valid(current_vehicle):
