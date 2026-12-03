@@ -15,6 +15,7 @@ signal headlights_state_changed(is_on: bool)
 @export var headlight_nodes: Array[SpotLight3D] = []
 @export var cabin_fan: Node3D
 @export var steering_wheel: Node3D
+@export var wheel_nodes: Array[Node3D] = []
 @export var show_touch_panel: bool = false
 @export_enum("manual", "automatic") var transmission_mode: String = "manual"
 
@@ -179,6 +180,15 @@ func _process(delta: float) -> void:
 		_vehicle_speed = move_toward(_vehicle_speed, target_speed, delta * (5.0 if _brake else 2.8))
 	if is_instance_valid(steering_wheel):
 		steering_wheel.rotation.z = lerpf(steering_wheel.rotation.z, -_steer * 0.55, delta * 8.0)
+	for wheel in wheel_nodes:
+		if not is_instance_valid(wheel):
+			continue
+		var is_front_wheel := String(wheel.name).begins_with("Wheel_Front")
+		var steering_target := _steer * 0.34 if _driver_active and is_front_wheel else 0.0
+		wheel.rotation.y = lerpf(wheel.rotation.y, steering_target, delta * 8.0)
+		if _driver_active and absf(_vehicle_speed) > 0.05:
+			var wheel_radius := float(wheel.get_meta("wheel_radius", 0.34))
+			wheel.rotation.x += _vehicle_speed * delta / maxf(wheel_radius, 0.1)
 	if _driver_active and absf(_vehicle_speed) > 0.05:
 		rotate_y(-_steer * delta * 0.75 * clampf(absf(_vehicle_speed) / 5.0, 0.25, 1.0) * signf(_vehicle_speed))
 		translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
