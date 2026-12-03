@@ -259,6 +259,33 @@ static func _build_exterior_details(root: Node3D, length: float, width: float, k
 		_add_box(root, "FrontSplitter", Vector3(0, 0.28, front_z - 0.11), Vector3(width * 0.94, 0.045, 0.25), dark.albedo_color, 0.0, 0.7)
 		_add_box(root, "RearDiffuser", Vector3(0, 0.27, rear_z + 0.09), Vector3(width * 0.72, 0.08, 0.22), dark.albedo_color, 0.0, 0.7)
 		_add_box(root, "RearDeckVent", Vector3(0, 0.88, length * 0.30), Vector3(width * 0.45, 0.025, 0.35), dark.albedo_color, 0.0, 0.8)
+	match kind:
+		"sedan":
+			_add_box(root, "DenaChromeUpperGrille", Vector3(0, 0.79, front_z - 0.085), Vector3(width * 0.40, 0.035, 0.025), chrome.albedo_color, 0.0, 0.25)
+			_add_box(root, "DenaLowerIntake", Vector3(0, 0.49, front_z - 0.06), Vector3(width * 0.48, 0.075, 0.035), dark.albedo_color, 0.0, 0.7)
+		"hatchback", "tiba2":
+			_add_box(root, "HatchRearWiper", Vector3(0, float(profile.roof_y) - 0.17, length * 0.405), Vector3(width * 0.34, 0.025, 0.035), dark.albedo_color, 0.0, 0.65)
+			_add_box(root, "HatchLowerTrim", Vector3(0, 0.34, rear_z + 0.09), Vector3(width * 0.56, 0.06, 0.04), dark.albedo_color, 0.0, 0.75)
+		"suv":
+			_add_box(root, "SUVFrontSkidPlate", Vector3(0, 0.30, front_z - 0.10), Vector3(width * 0.68, 0.09, 0.12), chrome.albedo_color, 0.45, 0.35)
+			_add_box(root, "SUVRearSkidPlate", Vector3(0, 0.30, rear_z + 0.09), Vector3(width * 0.62, 0.08, 0.10), chrome.albedo_color, 0.45, 0.35)
+		"crossover":
+			_add_box(root, "LexusSpindleGrilleSurround", Vector3(0, 0.65, front_z - 0.085), Vector3(width * 0.44, 0.31, 0.035), chrome.albedo_color, 0.7, 0.24)
+			_add_box(root, "LexusLowerIntake", Vector3(0, 0.43, front_z - 0.075), Vector3(width * 0.54, 0.08, 0.035), dark.albedo_color, 0.0, 0.7)
+		"sports":
+			for side in [-1.0, 1.0]:
+				_add_box(root, "FerrariSideIntake", Vector3(side * width * 0.475, 0.66, length * 0.20), Vector3(0.045, 0.24, 0.50), dark.albedo_color, 0.0, 0.65)
+				_add_box(root, "FerrariHoodVent", Vector3(side * width * 0.22, 0.91, -length * 0.34), Vector3(0.20, 0.025, 0.26), dark.albedo_color, 0.0, 0.8)
+		"supercar":
+			for side in [-1.0, 1.0]:
+				_add_box(root, "LamboAngularIntake", Vector3(side * width * 0.475, 0.63, length * 0.19), Vector3(0.045, 0.30, 0.58), dark.albedo_color, 0.0, 0.65)
+			_add_box(root, "LamboRearWing", Vector3(0, 1.0, length * 0.40), Vector3(width * 0.72, 0.07, 0.25), dark.albedo_color, 0.2, 0.4)
+		"tiba":
+			_add_box(root, "TibaNarrowGrille", Vector3(0, 0.68, front_z - 0.075), Vector3(width * 0.27, 0.12, 0.03), dark.albedo_color, 0.0, 0.7)
+			_add_box(root, "TibaRearTrim", Vector3(0, 0.55, rear_z + 0.07), Vector3(width * 0.40, 0.035, 0.025), chrome.albedo_color, 0.55, 0.3)
+		"pride":
+			_add_box(root, "PrideSmallGrille", Vector3(0, 0.67, front_z - 0.07), Vector3(width * 0.25, 0.11, 0.03), dark.albedo_color, 0.0, 0.75)
+			_add_box(root, "PrideSimpleBumperTrim", Vector3(0, 0.38, front_z - 0.09), Vector3(width * 0.72, 0.055, 0.03), dark.albedo_color, 0.0, 0.8)
 	_add_box(root, "RearLicensePlate", Vector3(0, 0.53, rear_z + 0.08), Vector3(0.34, 0.12, 0.025), chrome.albedo_color, 0.0, 0.4)
 
 static func _build_interior(root: Node3D, length: float, width: float, kind: String, trim: StandardMaterial3D, chrome: StandardMaterial3D) -> void:
@@ -327,6 +354,7 @@ static func _material(color: Color, metallic: float = 0.0, roughness: float = 0.
 	material.albedo_color = color
 	material.metallic = metallic
 	material.roughness = roughness
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if use_alpha:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
