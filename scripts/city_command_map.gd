@@ -1,6 +1,8 @@
 extends Node3D
 class_name LifeCityCommandMap
 
+signal destination_selected(destination_name: String, world_position: Vector3)
+
 const WORLD_LIMIT := 115.0
 var _world: Node3D
 var _map_panel: PanelContainer
@@ -94,6 +96,8 @@ func _draw_map() -> void:
 		if node is Node3D:
 			var p := _world_to_map((node as Node3D).global_position, rect)
 			_map_canvas.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.66, 0.22), true)
+			var building_name := String(node.get_meta("map_label", node.name))
+			_map_canvas.draw_string(ThemeDB.fallback_font, p + Vector2(7, -5), building_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.93, 0.72))
 	for node in get_tree().get_nodes_in_group("citizens"):
 		if node is Node3D:
 			var p := _world_to_map((node as Node3D).global_position, rect)
@@ -110,7 +114,12 @@ func _draw_map() -> void:
 			_map_canvas.draw_arc(p, 9.0, 0.0, TAU, 24, Color(0.65, 0.82, 1.0), 1.5)
 
 func _on_map_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	var selected_position := Vector2.ZERO
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		selected_position = event.position
+	elif event is InputEventScreenTouch and event.pressed:
+		selected_position = event.position
+	else:
 		return
 	var rect := _map_canvas.get_rect()
 	var nearest: Node3D
@@ -121,7 +130,7 @@ func _on_map_input(event: InputEvent) -> void:
 			if not item is Node3D:
 				continue
 			var node := item as Node3D
-			var distance := _world_to_map(node.global_position, rect).distance_to(event.position)
+			var distance := _world_to_map(node.global_position, rect).distance_to(selected_position)
 			if distance < nearest_distance:
 				nearest = node
 				nearest_distance = distance
@@ -133,4 +142,6 @@ func _on_map_input(event: InputEvent) -> void:
 	elif nearest_group == "army_units":
 		_info_label.text = "یگان: %s\n%s" % [nearest.name, str(nearest.get_meta("unit_info", "وضعیت ثبت نشده"))]
 	else:
-		_info_label.text = "ساختمان: %s" % nearest.name
+		var destination_name := String(nearest.get_meta("map_label", nearest.name))
+		_info_label.text = "ساختمان: %s\nبرای تعیین مقصد مأموریت ارتش، همین نقطه را انتخاب کن." % destination_name
+		destination_selected.emit(destination_name, nearest.global_position)
