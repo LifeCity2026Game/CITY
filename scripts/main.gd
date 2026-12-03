@@ -6,7 +6,10 @@ const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
 const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
 const CITY_MAP_SCRIPT = preload("res://scripts/city_command_map.gd")
 const ECONOMY_SCRIPT = preload("res://scripts/economy_system.gd")
+const MOBILE_JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
 var player: CharacterBody3D
+var vehicles: Array[Node3D] = []
+var current_vehicle: Node3D = null
 
 const VEHICLES := [
 	{"name":"DENA","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34)},
@@ -19,6 +22,10 @@ const VEHICLES := [
 	{"name":"TIBA 2","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62)},
 	{"name":"PRIDE","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74)}
 ]
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(current_vehicle) and is_instance_valid(player):
+		player.global_position = current_vehicle.global_position + current_vehicle.global_transform.basis * Vector3(0.0, 0.2, 2.3)
 
 func _ready() -> void:
 	_build_world()
@@ -221,11 +228,12 @@ func _build_vehicle_showroom() -> void:
 		var data: Dictionary = VEHICLES[i]
 		var car := Node3D.new()
 		car.name = String(data.name).replace(" ","_")
-		car.position = Vector3(-68.0 + float(i % 3) * 12.0, 0.0, 56.0 + float(i / 3) * 8.0)
+		car.position = Vector3(-5.0, 0.0, 8.0) if i == 0 else Vector3(-68.0 + float(i % 3) * 12.0, 0.0, 56.0 + float(i / 3) * 8.0)
 		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
 		_setup_vehicle_interactions(car, data, i == 0)
 		add_child(car)
+		vehicles.append(car)
 		var label := Label3D.new()
 		label.text = "%s  |  %s" % [data.name, _format_price(i)]
 		label.position = Vector3(0, float(data.height) + 1.0, 0)
@@ -404,23 +412,57 @@ func _build_car_model(root: Node3D, data: Dictionary) -> void:
 
 func _build_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
+	layer.name = "MobileHUD"
 	add_child(layer)
-	var panel := HBoxContainer.new()
-	panel.position = Vector2(24, -112)
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
-	panel.add_theme_constant_override("separation", 8)
-	layer.add_child(panel)
-	_add_control_button(panel, "◀", "left")
-	_add_control_button(panel, "▲", "forward")
-	_add_control_button(panel, "▼", "back")
-	_add_control_button(panel, "▶", "right")
+	var joystick := Control.new()
+	joystick.set_script(MOBILE_JOYSTICK_SCRIPT)
+	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick.position = Vector2(22, -178)
+	joystick.custom_minimum_size = Vector2(154, 154)
+	layer.add_child(joystick)
+	joystick.vector_changed.connect(func(value: Vector2): player.set_mobile_direction(value))
 
-func _add_control_button(parent: HBoxContainer, caption: String, axis: String) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(66, 66)
-	button.add_theme_font_size_override("font_size", 25)
-	parent.add_child(button)
-	button.button_down.connect(func(): player.set_mobile_axis(axis, true))
-	button.button_up.connect(func(): player.set_mobile_axis(axis, false))
+	var enter_button := Button.new()
+	enter_button.text = "سوار / پیاده شدن"
+	enter_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	enter_button.position = Vector2(-190, -74)
+	enter_button.size = Vector2(176, 52)
+	enter_button.pressed.connect(_toggle_vehicle_entry)
+	layer.add_child(enter_button)
+
+	var economy_button := Button.new()
+	economy_button.text = "بانک و اقتصاد"
+	economy_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	economy_button.position = Vector2(18, 78)
+	economy_button.size = Vector2(150, 44)
+	economy_button.pressed.connect(func():
+		var economy_node := get_node_or_null("EconomySystem")
+		if economy_node != null and economy_node.has_method("toggle_panel"):
+			economy_node.toggle_panel()
+	)
+	layer.add_child(economy_button)
+
+func _toggle_vehicle_entry() -> void:
+	if is_instance_valid(current_vehicle):
+		var old_vehicle := current_vehicle
+		if old_vehicle.has_method("set_driver_mode"):
+			old_vehicle.set_driver_mode(false)
+		player.set_driving(false)
+		player.global_position = old_vehicle.global_position + old_vehicle.global_transform.basis * Vector3(2.2, 0.0, 0.0)
+		current_vehicle = null
+		return
+	var nearest: Node3D = null
+	var nearest_distance := 9.0
+	for car in vehicles:
+		if not is_instance_valid(car):
+			continue
+		var distance := player.global_position.distance_to(car.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = car
+	if nearest == null:
+		return
+	current_vehicle = nearest
+	player.set_driving(true)
+	if nearest.has_method("set_driver_mode"):
+		nearest.set_driver_mode(true)
