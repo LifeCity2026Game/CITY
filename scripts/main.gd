@@ -22,6 +22,7 @@ func _ready() -> void:
 	_build_vehicle_showroom()
 	_build_npcs()
 	_build_mobile_controls()
+	_build_army_command()
 
 func _material(color: Color, metallic: float = 0.0, roughness: float = 0.72) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
