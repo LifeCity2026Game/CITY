@@ -1,0 +1,314 @@
+extends Node
+class_name LifeCityCityServices
+
+## Playable local prototype for property, shops, jobs, telecom, marriage and civic roles.
+## Online persistence and trusted role checks require a server backend.
+const SAVE_PATH := "user://lifecity_services.cfg"
+const PROPERTY_CATALOG := [
+	{"name":"خانه اقتصادی","price":85000,"address":"جنوب شهر، خیابان بهار"},
+	{"name":"خانه جنوب شهر","price":125000,"address":"جنوب شهر، بلوار فرهنگ"},
+	{"name":"ویلای شمال شهر","price":420000,"address":"شمال شهر، خیابان سرو"},
+	{"name":"پنت‌هاوس","price":680000,"address":"مرکز شهر، برج آسمان"},
+	{"name":"عمارت لوکس","price":1200000,"address":"شمال شهر، بلوار قصر"}
+]
+const SHOP_CATALOG := [
+	{"name":"یخچال","price":18000,"category":"لوازم خانگی"},
+	{"name":"مبل","price":12000,"category":"لوازم خانگی"},
+	{"name":"تلویزیون","price":22000,"category":"لوازم دیجیتال"},
+	{"name":"گوشی","price":30000,"category":"لوازم دیجیتال"},
+	{"name":"لباس","price":4500,"category":"پوشاک"},
+	{"name":"سیم‌کارت","price":2500,"category":"مخابرات"}
+]
+const JOBS := ["کارمند بانک","کارمند وزارت اطلاعات","کارمند دولت","کارمند املاک","کارمند نمایشگاه خودرو"]
+const ARMY_BRANCHES := ["نیروی زمینی","نیروی هوایی","نیروی دریایی","نیروی فضایی","گارد ملی","گارد ساحلی","تفنگداران دریایی"]
+
+var _economy: Node
+var _registry: Node
+var _properties: Array = []
+var _furnishings: Dictionary = {}
+var _job_applications: Array = []
+var _assigned_roles: Dictionary = {}
+var _sim_active := false
+var _data_days := 0
+var _marriage_records: Array = []
+var _orders: Array = []
+var _panel: PanelContainer
+var _status: Label
+var _pin: LineEdit
+var _amount: LineEdit
+var _target: LineEdit
+var _catalog: OptionButton
+var _service: OptionButton
+var _owner_id := "PLAYER-001"
+
+func _ready() -> void:
+	_economy = get_parent().get_node_or_null("EconomySystem")
+	_registry = get_parent().get_node_or_null("CitizenRegistry")
+	_load_state()
+	_build_ui()
+
+func _process(delta: float) -> void:
+	# Game day is 24 real minutes, matching the economy clock.
+	_day_timer += delta
+	if _day_timer >= 1440.0:
+		_day_timer -= 1440.0
+		if _data_days > 0:
+			_data_days -= 1
+			_save_state()
+
+var _day_timer := 0.0
+
+func _load_state() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		_properties = cfg.get_value("city", "properties", [])
+		_furnishings = cfg.get_value("city", "furnishings", {})
+		_job_applications = cfg.get_value("city", "jobs", [])
+		_assigned_roles = cfg.get_value("city", "roles", {})
+		_sim_active = bool(cfg.get_value("city", "sim", false))
+		_data_days = int(cfg.get_value("city", "data_days", 0))
+		_marriage_records = cfg.get_value("city", "marriages", [])
+		_orders = cfg.get_value("city", "orders", [])
+
+func _save_state() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("city", "properties", _properties)
+	cfg.set_value("city", "furnishings", _furnishings)
+	cfg.set_value("city", "jobs", _job_applications)
+	cfg.set_value("city", "roles", _assigned_roles)
+	cfg.set_value("city", "sim", _sim_active)
+	cfg.set_value("city", "data_days", _data_days)
+	cfg.set_value("city", "marriages", _marriage_records)
+	cfg.set_value("city", "orders", _orders)
+	cfg.save(SAVE_PATH)
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "CityServicesUI"
+	layer.layer = 13
+	add_child(layer)
+	var open := Button.new()
+	open.text = "خدمات شهر"
+	open.position = Vector2(18, 184)
+	open.custom_minimum_size = Vector2(150, 44)
+	layer.add_child(open)
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel.offset_left = 40
+	_panel.offset_top = 34
+	_panel.offset_right = -40
+	_panel.offset_bottom = -34
+	_panel.visible = false
+	layer.add_child(_panel)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 6)
+	_panel.add_child(root)
+	var header := HBoxContainer.new()
+	root.add_child(header)
+	var title := Label.new()
+	title.text = "خدمات شهروندی LIFE CITY"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close := Button.new()
+	close.text = "بستن"
+	close.pressed.connect(func(): _panel.visible = false)
+	header.add_child(close)
+	var inputs := HBoxContainer.new()
+	root.add_child(inputs)
+	_amount = LineEdit.new()
+	_amount.placeholder_text = "مبلغ / تعداد"
+	_amount.custom_minimum_size.x = 130
+	inputs.add_child(_amount)
+	_pin = LineEdit.new()
+	_pin.placeholder_text = "رمز حساب"
+	_pin.secret = true
+	_pin.max_length = 4
+	_pin.custom_minimum_size.x = 110
+	inputs.add_child(_pin)
+	_target = LineEdit.new()
+	_target.placeholder_text = "شناسه شهروند / نام همسر"
+	_target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inputs.add_child(_target)
+	_catalog = OptionButton.new()
+	root.add_child(_catalog)
+	_service = OptionButton.new()
+	root.add_child(_service)
+	var rows := [
+		[["خرید ملک", _buy_property],["دارایی‌های من", _show_properties]],
+		[["خرید وسیله خانه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
+		[["درخواست شغل", _apply_job],["وضعیت درخواست‌ها", _show_jobs]],
+		[["دریافت سیم‌کارت", _buy_sim],["خرید بسته اینترنت", _buy_data]],
+		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
+		[["پنل نقش‌های مدیریتی", _show_roles],["درخواست انتقال مالکیت", _request_transfer]],
+		[["سفارش اینترنتی", _place_order],["پیگیری سفارش", _show_orders]]
+	]
+	for row_data in rows:
+		var row := HBoxContainer.new()
+		root.add_child(row)
+		for action in row_data:
+			var b := Button.new()
+			b.text = String(action[0])
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size.y = 38
+			b.pressed.connect(action[1])
+			row.add_child(b)
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(_status)
+	_catalog.clear()
+	for p in PROPERTY_CATALOG:
+		_catalog.add_item("%s | %s سکه" % [p.name, p.price])
+	_service.clear()
+	for item in SHOP_CATALOG:
+		_service.add_item("%s | %s سکه" % [item.name, item.price])
+	open.pressed.connect(func():
+		_panel.visible = not _panel.visible
+		_refresh_status()
+	)
+
+func _active_account() -> String:
+	return "PLAYER-001"
+
+func _purchase(amount: int, item_name: String) -> bool:
+	if _economy == null:
+		return false
+	return _economy.purchase(_active_account(), amount, _pin.text, item_name)
+
+func _buy_property() -> void:
+	var p: Dictionary = PROPERTY_CATALOG[_catalog.selected]
+	if _purchase(int(p.price), String(p.name)):
+		_properties.append({"name":p.name,"address":p.address,"owner":_owner_id,"furnished":false})
+		if _registry != null:
+			_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
+			_registry.update_citizen_field(_owner_id, "home_addresses", _owned_home_addresses())
+		_save_state()
+		_set_status("ملک خریداری شد و خالی است: %s. برای چیدمان از فروشگاه لوازم خانگی خرید کن." % p.address)
+	else:
+		_set_status("خرید ملک انجام نشد؛ رمز یا موجودی حساب را بررسی کن.")
+
+func _owned_home_names() -> Array:
+	var out: Array = []
+	for p in _properties:
+		if String(p.get("owner","")) == _owner_id: out.append(p.get("name",""))
+	return out
+
+func _owned_home_addresses() -> Array:
+	var out: Array = []
+	for p in _properties:
+		if String(p.get("owner","")) == _owner_id: out.append(p.get("address",""))
+	return out
+
+func _show_properties() -> void:
+	var lines := ["املاک ثبت‌شده:"]
+	for p in _properties:
+		if String(p.get("owner","")) == _owner_id:
+			lines.append("%s | %s | %s" % [p.name,p.address,"مبله" if p.get("furnished",false) else "خالی"])
+	_set_status("\n".join(lines))
+
+func _buy_shop_item() -> void:
+	if _properties.is_empty():
+		_set_status("ابتدا باید خانه بخری.")
+		return
+	var item: Dictionary = SHOP_CATALOG[_service.selected]
+	if not _purchase(int(item.price), String(item.name)):
+		_set_status("خرید ناموفق؛ رمز یا موجودی را بررسی کن.")
+		return
+	var key := String(_properties[-1].get("address",""))
+	if not _furnishings.has(key): _furnishings[key] = []
+	_furnishings[key].append(item.name)
+	_properties[-1]["furnished"] = true
+	if _registry != null: _registry.update_citizen_field(_owner_id,"homes",_owned_home_names())
+	_save_state()
+	_set_status("%s به وسایل خانه اضافه شد." % item.name)
+
+func _show_furnishings() -> void:
+	var lines := ["وسایل خانه‌ها:"]
+	for address in _furnishings:
+		lines.append("%s: %s" % [address, ", ".join(_furnishings[address])])
+	_set_status("\n".join(lines))
+
+func _apply_job() -> void:
+	var index := _service.selected % JOBS.size()
+	var job: String = JOBS[index]
+	var entry := {"citizen":_owner_id,"job":job,"status":"در انتظار بررسی"}
+	_job_applications.append(entry)
+	_save_state()
+	_set_status("درخواست شغل «%s» برای بررسی وزارت کار ثبت شد." % job)
+
+func _show_jobs() -> void:
+	var lines := ["درخواست‌های شغلی:"]
+	for j in _job_applications:
+		lines.append("%s | %s" % [j.job,j.status])
+	_set_status("\n".join(lines))
+
+func _buy_sim() -> void:
+	if _sim_active:
+		_set_status("برای این شهروند سیم‌کارت فعال ثبت شده است.")
+		return
+	var item: Dictionary = SHOP_CATALOG[5]
+	if _purchase(int(item.price), "سیم‌کارت"):
+		_sim_active = true
+		_save_state()
+		_set_status("سیم‌کارت فعال شد. اکنون می‌توانی بسته اینترنت بخری.")
+	else:
+		_set_status("خرید سیم‌کارت ناموفق؛ رمز یا موجودی را بررسی کن.")
+
+func _buy_data() -> void:
+	if not _sim_active:
+		_set_status("ابتدا سیم‌کارت تهیه کن.")
+		return
+	var days := maxi(1, int(_amount.text) if _amount.text.is_valid_int() else 1)
+	if not _purchase(days * 500, "بسته اینترنت %d روزه" % days):
+		_set_status("خرید بسته ناموفق است.")
+		return
+	_data_days += days
+	_save_state()
+	_set_status("بسته اینترنت خریداری شد. اعتبار باقی‌مانده: %d روز بازی." % _data_days)
+
+func _register_marriage() -> void:
+	var partner := _target.text.strip_edges()
+	if partner.is_empty():
+		_set_status("نام یا شناسه طرف دوم را وارد کن.")
+		return
+	_marriage_records.append({"person_a":_owner_id,"person_b":partner,"day":_economy.game_day if _economy != null else 1})
+	_save_state()
+	_set_status("درخواست ثبت عقد با %s ثبت شد. مراسم تالار جداگانه قابل برنامه‌ریزی است." % partner)
+
+func _show_marriages() -> void:
+	var lines := ["سوابق عقد:"]
+	for m in _marriage_records: lines.append("%s + %s | روز %s" % [m.person_a,m.person_b,m.day])
+	_set_status("\n".join(lines))
+
+func _show_roles() -> void:
+	var lines := ["نقش‌های مدیریتی ثبت‌شده (نمونه محلی، بدون احراز هویت آنلاین):"]
+	for role in _assigned_roles: lines.append("%s: %s" % [role,_assigned_roles[role]])
+	lines.append("شاخه‌ها: " + "، ".join(ARMY_BRANCHES))
+	lines.append("برای ثبت انتساب آزمایشی، شناسه نقش را در کادر انتخاب و دکمه درخواست انتقال را نزن؛ نقش‌ها فعلاً فقط توسط کد مدیر قابل تخصیص‌اند.")
+	_set_status("\n".join(lines))
+
+func _request_transfer() -> void:
+	_set_status("درخواست انتقال مالکیت در نسخه آزمایشی ثبت می‌شود؛ انتقال قطعی تا پیاده‌سازی تأیید دوطرفه و سند امن غیرفعال است.")
+
+func _place_order() -> void:
+	var item: Dictionary = SHOP_CATALOG[_service.selected]
+	if not _purchase(int(item.price), "سفارش اینترنتی: " + String(item.name)):
+		_set_status("سفارش ثبت نشد؛ رمز یا موجودی را بررسی کن.")
+		return
+	_orders.append({"item":item.name,"placed_day":_economy.game_day if _economy != null else 1,"delivery_day":(_economy.game_day if _economy != null else 1)+1,"status":"در انتظار تحویل"})
+	_save_state()
+	_set_status("سفارش ثبت شد؛ تحویل یک روز بازی بعد انجام می‌شود.")
+
+func _show_orders() -> void:
+	var lines := ["سفارش‌ها:"]
+	for o in _orders:
+		var today := _economy.game_day if _economy != null else 1
+		var delivered := today >= int(o.delivery_day)
+		lines.append("%s | %s" % [o.item,"تحویل‌شده" if delivered else "در انتظار تحویل"])
+	_set_status("\n".join(lines))
+
+func _refresh_status() -> void:
+	_set_status("خدمات محلی فعال‌اند. برای خرید، مبلغ و رمز حساب آزمایشی را وارد کن. رمز حساب اولیه فعلاً 1234 است.")
+
+func _set_status(message: String) -> void:
+	if is_instance_valid(_status): _status.text = message
