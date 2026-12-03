@@ -414,6 +414,7 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["انتقال اینترنتی", _ui_transfer], ["خرید با مالیات ۱۰٪", _ui_purchase]])
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["وضعیت چک‌ها", _show_checks]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
+	_add_action_row(column, [["بخشودگی حکم (سازنده)", _ui_pardon_prisoner], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	open_button.pressed.connect(func():
 		_panel.visible = not _panel.visible
 		_refresh_balance()
@@ -457,6 +458,13 @@ func _show_prison() -> void:
 	for record in prison_records:
 		lines.append("%s | %d سکه | %d روز بازی | %s" % [record.issuer, int(record.amount), int(record.sentence_days), record.status])
 	_set_status("\n".join(lines))
+
+func _ui_pardon_prisoner() -> void:
+	var citizen_id := _target_input.text.strip_edges()
+	if not _is_creator:
+		_set_status("دسترسی رد شد: مجوز معتبر سازنده هنوز از احراز هویت امن دریافت نشده است.")
+		return
+	_set_status("حکم بخشوده شد." if pardon_prisoner(citizen_id) else "حکم فعالی برای این شناسه پیدا نشد.")
 
 func _ui_deposit() -> void:
 	var amount := _input_amount()
