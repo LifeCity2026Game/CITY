@@ -29,6 +29,15 @@ var _hood_open := false
 var _trunk_open := false
 var _fan_spin := 0.0
 var _climate_label: Label
+var _service_panel: PanelContainer
+var _drive_panel: PanelContainer
+var _driver_active := false
+var _throttle := false
+var _brake := false
+var _steer := 0.0
+var _clutch_pressed := true
+var _gear := 1
+var _vehicle_speed := 0.0
 
 const DOOR_OPEN_ANGLE := deg_to_rad(62.0)
 const PANEL_TWEEN_TIME := 0.35
@@ -149,6 +158,17 @@ func _emit_climate() -> void:
 		]
 
 func _process(delta: float) -> void:
+	if _driver_active:
+		var drive_allowed := _clutch_pressed and _gear > 0
+		var target_speed := 0.0
+		if drive_allowed and _throttle:
+			target_speed = 11.0 * float(_gear) / 5.0
+		if _brake:
+			target_speed = 0.0
+		_vehicle_speed = move_toward(_vehicle_speed, target_speed, delta * (5.0 if _brake else 2.8))
+		if absf(_vehicle_speed) > 0.05:
+			rotate_y(-_steer * delta * 0.75 * clampf(_vehicle_speed / 5.0, 0.25, 1.0))
+			translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
 	var target_temperature := AMBIENT_CABIN_TEMPERATURE
 	if engine_running and climate_mode in ["cool", "heat"] and fan_level > 0:
 		target_temperature = temperature_c
@@ -167,11 +187,36 @@ func _animate_rotation(part: Node3D, target_rotation: Vector3) -> void:
 	tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(part, "rotation", target_rotation, PANEL_TWEEN_TIME)
 
+func set_driver_mode(enabled: bool) -> void:
+	_driver_active = enabled
+	if is_instance_valid(_drive_panel):
+		_drive_panel.visible = enabled
+	if is_instance_valid(_service_panel):
+		_service_panel.visible = false
+	_vehicle_speed = 0.0
+
+func set_throttle(value: bool) -> void:
+	_throttle = value
+
+func set_brake(value: bool) -> void:
+	_brake = value
+
+func set_steering(value: float) -> void:
+	_steer = clampf(value, -1.0, 1.0)
+
+func toggle_clutch() -> void:
+	_clutch_pressed = not _clutch_pressed
+
+func set_gear(value: int) -> void:
+	_gear = clampi(value, 1, 5)
+
 func _create_touch_panel() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "VehicleTouchControls"
 	add_child(layer)
 	var panel := PanelContainer.new()
+	_service_panel = panel
+	panel.visible = false
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	panel.offset_left = -330.0
 	panel.offset_top = -355.0
@@ -219,7 +264,62 @@ func _create_touch_panel() -> void:
 		["فن −", func(): set_fan_level(fan_level - 1)],
 		["فن +", func(): set_fan_level(fan_level + 1)]
 	])
+	var service_toggle := Button.new()
+	service_toggle.text = "خدمات خودرو"
+	service_toggle.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	service_toggle.position = Vector2(-150, -58)
+	service_toggle.size = Vector2(136, 46)
+	service_toggle.pressed.connect(func():
+		_service_panel.visible = not _service_panel.visible
+		if _service_panel.visible:
+			_drive_panel.visible = false
+	)
+	layer.add_child(service_toggle)
+	_drive_panel = PanelContainer.new()
+	_drive_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_drive_panel.offset_left = -330.0
+	_drive_panel.offset_top = -190.0
+	_drive_panel.offset_right = -14.0
+	_drive_panel.offset_bottom = -14.0
+	_drive_panel.visible = false
+	layer.add_child(_drive_panel)
+	var drive_column := VBoxContainer.new()
+	drive_column.add_theme_constant_override("separation", 4)
+	_drive_panel.add_child(drive_column)
+	var drive_title := Label.new()
+	drive_title.text = "رانندگی | فرمان، کلاچ، دنده و پدال‌ها"
+	drive_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	drive_column.add_child(drive_title)
+	var gear_row := HBoxContainer.new()
+	drive_column.add_child(gear_row)
+	var gear_select := OptionButton.new()
+	for gear in range(1, 6): gear_select.add_item("دنده %d" % gear, gear)
+	gear_select.item_selected.connect(func(index: int): set_gear(index + 1))
+	gear_row.add_child(gear_select)
+	var clutch_button := Button.new()
+	clutch_button.text = "کلاچ"
+	clutch_button.toggle_mode = true
+	clutch_button.button_pressed = true
+	clutch_button.toggled.connect(func(_pressed: bool): toggle_clutch())
+	gear_row.add_child(clutch_button)
+	var pedal_row := HBoxContainer.new()
+	drive_column.add_child(pedal_row)
+	_add_hold_button(pedal_row, "گاز", func(v: bool): set_throttle(v))
+	_add_hold_button(pedal_row, "ترمز", func(v: bool): set_brake(v))
+	var steer_row := HBoxContainer.new()
+	drive_column.add_child(steer_row)
+	_add_hold_button(steer_row, "فرمان چپ", func(v: bool): set_steering(-1.0 if v else 0.0))
+	_add_hold_button(steer_row, "فرمان راست", func(v: bool): set_steering(1.0 if v else 0.0))
 	_emit_climate()
+
+func _add_hold_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, 38)
+	button.button_down.connect(func(): callback.call(true))
+	button.button_up.connect(func(): callback.call(false))
+	parent.add_child(button)
 
 func _add_button_row(parent: VBoxContainer, entries: Array) -> void:
 	var row := HBoxContainer.new()
