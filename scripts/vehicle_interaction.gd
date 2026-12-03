@@ -160,7 +160,7 @@ func _emit_climate() -> void:
 
 func _process(delta: float) -> void:
 	if _driver_active:
-		var drive_allowed := _clutch_pressed and _gear > 0
+		var drive_allowed := not _clutch_pressed and engine_running and _gear > 0
 		var target_speed := 0.0
 		if drive_allowed and _throttle:
 			target_speed = 11.0 * float(_gear) / 5.0
