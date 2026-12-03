@@ -175,7 +175,7 @@ func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
 	_build_interior_building(service, 17.0, 8.0, 13.0, color)
 	var label := Label3D.new()
 	label.text = label_text
-	label.position = Vector3(0, 5.2, 6.7)
+	label.position = pos + Vector3(0, 5.2, 6.7)
 	label.font_size = 32
 	label.modulate = Color.WHITE
 	add_child(label)
