@@ -1,31 +1,36 @@
 extends Node3D
 class_name LifeCityArmyCommand
-## Fictional, high-level mission dispatch for LIFE CITY. No real-world tactics.
 
-const BASE_POSITION := Vector3(0.0, 0.15, -50.0)
 const TARGETS := {
-	"مرکز شهر": Vector3(0.0, 0.15, 0.0),
-	"منطقه شمالی": Vector3(0.0, 0.15, -88.0),
-	"منطقه صنعتی": Vector3(72.0, 0.15, 36.0)
+	"ستاد ارتش": Vector3(0, 0, -50),
+	"مرکز شهر": Vector3(0, 0, 0),
+	"منطقه شمالی": Vector3(72, 0, -72),
+	"منطقه صنعتی": Vector3(-72, 0, 72),
+	"پایگاه شرقی": Vector3(72, 0, 48)
 }
+const BRANCHES := ["زمینی", "هوایی", "دریایی", "فضایی", "گارد ملی", "گارد ساحلی", "تفنگداران دریایی"]
 const UNIT_SPEED := 7.0
 
+var _target_picker: OptionButton
+var _mission_picker: OptionButton
+var _branch_picker: OptionButton
+var _dispatch_button: Button
+var _status: Label
 var _unit: Node3D
 var _target_position := Vector3.ZERO
 var _mission_active := false
-var _status: Label
-var _target_picker: OptionButton
-var _mission_picker: OptionButton
-var _dispatch_button: Button
+var _mission_name := ""
+var _branch_name := ""
 
 func _ready() -> void:
-	_build_unit()
+	_create_unit()
 	_build_panel()
 
-func _build_unit() -> void:
+func _create_unit() -> void:
 	_unit = Node3D.new()
-	_unit.name = "StoryMissionUnit"
-	_unit.position = BASE_POSITION
+	_unit.name = "ArmyUnit_Ground_01"
+	_unit.position = Vector3(-8, 0, -50)
+	_unit.add_to_group("army_units")
 	add_child(_unit)
 	var body := MeshInstance3D.new()
 	var mesh := CapsuleMesh.new()
@@ -48,10 +53,11 @@ func _build_unit() -> void:
 	marker.material_override = marker_material
 	_unit.add_child(marker)
 	var label := Label3D.new()
-	label.text = "یگان مأموریت داستانی"
+	label.text = "یگان آزمایشی"
 	label.position.y = 1.25
 	label.font_size = 18
 	_unit.add_child(label)
+	_update_unit_info("آماده در ستاد")
 
 func _build_panel() -> void:
 	var layer := CanvasLayer.new()
@@ -59,31 +65,45 @@ func _build_panel() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -300.0
+	panel.offset_left = -310.0
 	panel.offset_top = 14.0
 	panel.offset_right = -14.0
-	panel.offset_bottom = 240.0
+	panel.offset_bottom = 320.0
 	layer.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 	var heading := Label.new()
-	heading.text = "فرماندهی مأموریت‌های داستانی"
+	heading.text = "فرماندهی هفت شاخه ارتش"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
+
+	_branch_picker = OptionButton.new()
+	for branch in BRANCHES:
+		_branch_picker.add_item(branch)
+	column.add_child(_branch_picker)
+
 	_target_picker = OptionButton.new()
 	for target_name in TARGETS.keys():
 		_target_picker.add_item(target_name)
 	column.add_child(_target_picker)
+
 	_mission_picker = OptionButton.new()
 	_mission_picker.add_item("گشت")
-	_mission_picker.add_item("دفاع")
+	_mission_picker.add_item("حفاظت")
 	_mission_picker.add_item("عملیات داستانی")
 	column.add_child(_mission_picker)
+
 	_dispatch_button = Button.new()
 	_dispatch_button.text = "اعزام یگان"
 	_dispatch_button.pressed.connect(_dispatch_mission)
 	column.add_child(_dispatch_button)
+
+	var recall_button := Button.new()
+	recall_button.text = "بازگشت به ستاد"
+	recall_button.pressed.connect(_recall_unit)
+	column.add_child(recall_button)
+
 	_status = Label.new()
 	_status.text = "وضعیت: آماده در ستاد"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -91,14 +111,29 @@ func _build_panel() -> void:
 
 func _dispatch_mission() -> void:
 	if _mission_active:
-		_status.text = "وضعیت: مأموریت قبلی هنوز در حال اجراست."
+		_status.text = "یک مأموریت در حال اجراست."
 		return
+	_branch_name = _branch_picker.get_item_text(_branch_picker.selected)
 	var target_name := _target_picker.get_item_text(_target_picker.selected)
 	_target_position = TARGETS[target_name]
+	_mission_name = _mission_picker.get_item_text(_mission_picker.selected)
 	_mission_active = true
 	_dispatch_button.disabled = true
-	var mission_name := _mission_picker.get_item_text(_mission_picker.selected)
-	_status.text = "وضعیت: مأموریت «%s» به مقصد «%s» اعزام شد." % [mission_name, target_name]
+	_status.text = "یگان %s در مأموریت «%s» به مقصد «%s» اعزام شد." % [_branch_name, _mission_name, target_name]
+	_update_unit_info("در حال حرکت به %s | مأموریت: %s | شاخه: %s" % [target_name, _mission_name, _branch_name])
+
+func _recall_unit() -> void:
+	if _mission_active:
+		_target_position = Vector3(-8, 0, -50)
+		_mission_name = "بازگشت به ستاد"
+		_status.text = "فرمان بازگشت صادر شد."
+		_update_unit_info("در حال بازگشت به ستاد")
+	else:
+		_status.text = "یگان در حال حاضر در مأموریت نیست."
+
+func _update_unit_info(value: String) -> void:
+	if is_instance_valid(_unit):
+		_unit.set_meta("unit_info", value)
 
 func _process(delta: float) -> void:
 	if not _mission_active or not is_instance_valid(_unit):
@@ -110,4 +145,5 @@ func _process(delta: float) -> void:
 		_unit.position = _target_position
 		_mission_active = false
 		_dispatch_button.disabled = false
-		_status.text = "وضعیت: مأموریت در مقصد ثبت و تکمیل شد."
+		_status.text = "وضعیت: مأموریت تکمیل شد."
+		_update_unit_info("مأموریت تکمیل شد | موقعیت فعلی: %s" % str(_unit.position))
