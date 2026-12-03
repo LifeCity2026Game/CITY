@@ -1,0 +1,131 @@
+extends Node3D
+class_name LifeCityCommandMap
+
+const WORLD_LIMIT := 115.0
+var _world: Node3D
+var _map_panel: PanelContainer
+var _map_canvas: Control
+var _info_label: Label
+
+func _ready() -> void:
+	_world = get_parent() as Node3D
+	_build_map_ui()
+
+func _build_map_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "CityCommandMapUI"
+	add_child(layer)
+	var open_button := Button.new()
+	open_button.text = "نقشه مدیریتی شهر"
+	open_button.position = Vector2(18, 18)
+	open_button.custom_minimum_size = Vector2(190, 48)
+	layer.add_child(open_button)
+
+	_map_panel = PanelContainer.new()
+	_map_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_map_panel.offset_left = 28
+	_map_panel.offset_top = 76
+	_map_panel.offset_right = -28
+	_map_panel.offset_bottom = -28
+	_map_panel.visible = false
+	layer.add_child(_map_panel)
+
+	var column := VBoxContainer.new()
+	_map_panel.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
+	var title := Label.new()
+	title.text = "نقشه زنده فرماندهی شهر"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close_button := Button.new()
+	close_button.text = "بستن"
+	close_button.pressed.connect(func(): _map_panel.visible = false)
+	header.add_child(close_button)
+
+	_map_canvas = Control.new()
+	_map_canvas.custom_minimum_size = Vector2(500, 360)
+	_map_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_canvas.draw.connect(_draw_map)
+	_map_canvas.gui_input.connect(_on_map_input)
+	column.add_child(_map_canvas)
+
+	_info_label = Label.new()
+	_info_label.text = "برای مشاهده اطلاعات، نشانگر NPC یا یگان را انتخاب کنید."
+	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_info_label)
+	open_button.pressed.connect(func():
+		_map_panel.visible = not _map_panel.visible
+	)
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(_map_canvas) and _map_panel.visible:
+		_map_canvas.queue_redraw()
+
+func _world_to_map(pos: Vector3, rect: Rect2) -> Vector2:
+	var x := remap(pos.x, -WORLD_LIMIT, WORLD_LIMIT, rect.position.x + 14.0, rect.end.x - 14.0)
+	var y := remap(pos.z, -WORLD_LIMIT, WORLD_LIMIT, rect.position.y + 14.0, rect.end.y - 14.0)
+	return Vector2(x, y)
+
+func _draw_map() -> void:
+	if not is_instance_valid(_map_canvas):
+		return
+	var rect := _map_canvas.get_rect()
+	_map_canvas.draw_rect(rect, Color(0.055, 0.075, 0.095), true)
+	for x in range(-96, 97, 24):
+		var a := _world_to_map(Vector3(float(x), 0, -WORLD_LIMIT), rect)
+		var b := _world_to_map(Vector3(float(x), 0, WORLD_LIMIT), rect)
+		_map_canvas.draw_line(a, b, Color(0.14, 0.19, 0.22), 1.0)
+	for z in range(-96, 97, 24):
+		var a := _world_to_map(Vector3(-WORLD_LIMIT, 0, float(z)), rect)
+		var b := _world_to_map(Vector3(WORLD_LIMIT, 0, float(z)), rect)
+		_map_canvas.draw_line(a, b, Color(0.14, 0.19, 0.22), 1.0)
+	var road_a := _world_to_map(Vector3(0, 0, -WORLD_LIMIT), rect)
+	var road_b := _world_to_map(Vector3(0, 0, WORLD_LIMIT), rect)
+	_map_canvas.draw_line(road_a, road_b, Color(0.28, 0.32, 0.35), 9.0)
+	road_a = _world_to_map(Vector3(-WORLD_LIMIT, 0, 0), rect)
+	road_b = _world_to_map(Vector3(WORLD_LIMIT, 0, 0), rect)
+	_map_canvas.draw_line(road_a, road_b, Color(0.28, 0.32, 0.35), 9.0)
+
+	if not is_instance_valid(_world):
+		return
+	for node in get_tree().get_nodes_in_group("city_buildings"):
+		if node is Node3D:
+			var p := _world_to_map((node as Node3D).global_position, rect)
+			_map_canvas.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.66, 0.22), true)
+	for node in get_tree().get_nodes_in_group("citizens"):
+		if node is Node3D:
+			var p := _world_to_map((node as Node3D).global_position, rect)
+			_map_canvas.draw_circle(p, 4.0, Color(0.25, 0.82, 0.52))
+	for node in get_tree().get_nodes_in_group("army_units"):
+		if node is Node3D:
+			var p := _world_to_map((node as Node3D).global_position, rect)
+			_map_canvas.draw_circle(p, 6.0, Color(0.25, 0.65, 1.0))
+			_map_canvas.draw_arc(p, 9.0, 0.0, TAU, 24, Color(0.65, 0.82, 1.0), 1.5)
+
+func _on_map_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var rect := _map_canvas.get_rect()
+	var nearest: Node3D
+	var nearest_distance := 18.0
+	var nearest_group := ""
+	for group_name in ["citizens", "army_units", "city_buildings"]:
+		for item in get_tree().get_nodes_in_group(group_name):
+			if not item is Node3D:
+				continue
+			var node := item as Node3D
+			var distance := _world_to_map(node.global_position, rect).distance_to(event.position)
+			if distance < nearest_distance:
+				nearest = node
+				nearest_distance = distance
+				nearest_group = group_name
+	if nearest == null:
+		_info_label.text = "موردی در این نقطه ثبت نشده است."
+	elif nearest_group == "citizens":
+		_info_label.text = "شهروند: %s\n%s" % [nearest.name, str(nearest.get_meta("citizen_info", "اطلاعات ثبت نشده"))]
+	elif nearest_group == "army_units":
+		_info_label.text = "یگان: %s\n%s" % [nearest.name, str(nearest.get_meta("unit_info", "وضعیت ثبت نشده"))]
+	else:
+		_info_label.text = "ساختمان: %s" % nearest.name
