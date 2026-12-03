@@ -5,11 +5,14 @@ class_name LifeCityVehicleSystems
 signal door_state_changed(door_name: String, is_open: bool)
 signal climate_changed(is_on: bool, mode: String, temperature_c: float, fan_level: int)
 signal window_state_changed(window_name: String, is_open: bool)
+signal engine_state_changed(is_running: bool)
+signal headlights_state_changed(is_on: bool)
 
 @export var door_pivots: Dictionary = {}
 @export var hood_pivot: Node3D
 @export var trunk_pivot: Node3D
 @export var window_nodes: Dictionary = {}
+@export var headlight_nodes: Array[SpotLight3D] = []
 @export var cabin_fan: Node3D
 @export var show_touch_panel: bool = false
 
@@ -17,6 +20,9 @@ signal window_state_changed(window_name: String, is_open: bool)
 @export_range(0, 5, 1) var fan_level: int = 0
 @export_enum("off", "cool", "heat", "vent") var climate_mode: String = "off"
 
+var engine_running := false
+var headlights_on := false
+var cabin_temperature_c := 24.0
 var _door_open: Dictionary = {}
 var _window_open: Dictionary = {}
 var _hood_open := false
@@ -26,14 +32,34 @@ var _climate_label: Label
 
 const DOOR_OPEN_ANGLE := deg_to_rad(62.0)
 const PANEL_TWEEN_TIME := 0.35
+const AMBIENT_CABIN_TEMPERATURE := 24.0
 
 func _ready() -> void:
 	for key in door_pivots.keys():
 		_door_open[String(key)] = false
 	for key in window_nodes.keys():
 		_window_open[String(key)] = false
+	for light in headlight_nodes:
+		if is_instance_valid(light):
+			light.visible = false
 	if show_touch_panel:
 		_create_touch_panel()
+	_emit_climate()
+
+func toggle_engine() -> void:
+	engine_running = not engine_running
+	if not engine_running:
+		climate_mode = "off"
+		fan_level = 0
+	engine_state_changed.emit(engine_running)
+	_emit_climate()
+
+func toggle_headlights() -> void:
+	headlights_on = not headlights_on
+	for light in headlight_nodes:
+		if is_instance_valid(light):
+			light.visible = headlights_on
+	headlights_state_changed.emit(headlights_on)
 	_emit_climate()
 
 func toggle_door(door_name: String) -> void:
@@ -76,15 +102,25 @@ func toggle_window(window_name: String) -> void:
 func set_climate(mode: String) -> void:
 	if not ["off", "cool", "heat", "vent"].has(mode):
 		return
+	if mode != "off" and not engine_running:
+		return
 	climate_mode = mode
 	_emit_climate()
 
 func toggle_ac() -> void:
+	if not engine_running:
+		return
 	climate_mode = "off" if climate_mode == "cool" else "cool"
+	if climate_mode != "off" and fan_level == 0:
+		fan_level = 2
 	_emit_climate()
 
 func toggle_heater() -> void:
+	if not engine_running:
+		return
 	climate_mode = "off" if climate_mode == "heat" else "heat"
+	if climate_mode != "off" and fan_level == 0:
+		fan_level = 2
 	_emit_climate()
 
 func set_temperature(value: float) -> void:
@@ -92,6 +128,8 @@ func set_temperature(value: float) -> void:
 	_emit_climate()
 
 func set_fan_level(value: int) -> void:
+	if not engine_running:
+		return
 	fan_level = clampi(value, 0, 5)
 	if fan_level > 0 and climate_mode == "off":
 		climate_mode = "vent"
@@ -104,12 +142,25 @@ func _emit_climate() -> void:
 		fan_level = 0
 	climate_changed.emit(climate_mode != "off", climate_mode, temperature_c, fan_level)
 	if is_instance_valid(_climate_label):
-		_climate_label.text = "تهویه: %s  |  دما: %.1f°C  |  فن: %d/5" % [climate_mode, temperature_c, fan_level]
+		_climate_label.text = "موتور: %s | چراغ: %s\nتهویه: %s | کابین: %.1f°C | هدف: %.1f°C | فن: %d/5" % [
+			"روشن" if engine_running else "خاموش",
+			"روشن" if headlights_on else "خاموش",
+			climate_mode, cabin_temperature_c, temperature_c, fan_level
+		]
 
 func _process(delta: float) -> void:
-	if cabin_fan != null and climate_mode != "off" and fan_level > 0:
+	var target_temperature := AMBIENT_CABIN_TEMPERATURE
+	if engine_running and climate_mode in ["cool", "heat"] and fan_level > 0:
+		target_temperature = temperature_c
+	elif engine_running and climate_mode == "vent":
+		target_temperature = AMBIENT_CABIN_TEMPERATURE
+	var cooling_rate := 0.012 * float(maxi(fan_level, 1))
+	cabin_temperature_c = move_toward(cabin_temperature_c, target_temperature, delta * cooling_rate)
+	if cabin_fan != null and engine_running and climate_mode != "off" and fan_level > 0:
 		_fan_spin += delta * float(fan_level) * 5.0
 		cabin_fan.rotation.y = _fan_spin
+	if is_instance_valid(_climate_label):
+		_emit_climate()
 
 func _animate_rotation(part: Node3D, target_rotation: Vector3) -> void:
 	var tween := create_tween()
@@ -122,8 +173,8 @@ func _create_touch_panel() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	panel.offset_left = -310.0
-	panel.offset_top = -285.0
+	panel.offset_left = -330.0
+	panel.offset_top = -355.0
 	panel.offset_right = -14.0
 	panel.offset_bottom = -14.0
 	layer.add_child(panel)
@@ -136,7 +187,12 @@ func _create_touch_panel() -> void:
 	column.add_child(heading)
 	_climate_label = Label.new()
 	_climate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_climate_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_climate_label)
+	_add_button_row(column, [
+		["استارت / خاموش", func(): toggle_engine()],
+		["چراغ جلو", func(): toggle_headlights()]
+	])
 	_add_button_row(column, [
 		["در جلو چپ", func(): toggle_door("frontL")],
 		["در جلو راست", func(): toggle_door("frontR")]
