@@ -234,6 +234,20 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 
 	car.set("door_pivots", doors)
 	car.set("window_nodes", windows)
+	var headlights: Array[SpotLight3D] = []
+	for side in [-1.0, 1.0]:
+		var headlight := SpotLight3D.new()
+		headlight.name = "HeadlightBeam_%s" % ("L" if side < 0.0 else "R")
+		headlight.position = Vector3(side * width * 0.34, 0.76, -length * 0.49)
+		headlight.rotation = Vector3(0.0, PI, 0.0)
+		headlight.light_energy = 2.2
+		headlight.spot_range = 22.0
+		headlight.spot_angle = 38.0
+		headlight.shadow_enabled = false
+		headlight.visible = false
+		car.add_child(headlight)
+		headlights.append(headlight)
+	car.set("headlight_nodes", headlights)
 	car.set("hood_pivot", hood)
 	car.set("trunk_pivot", trunk)
 	car.set("show_touch_panel", show_controls)
