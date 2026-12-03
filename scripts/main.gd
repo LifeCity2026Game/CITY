@@ -453,7 +453,7 @@ func _build_mobile_controls() -> void:
 	joystick.position = Vector2(22, -178)
 	joystick.custom_minimum_size = Vector2(154, 154)
 	layer.add_child(joystick)
-	joystick.vector_changed.connect(func(value: Vector2): player.set_mobile_direction(value))
+	joystick.connect("vector_changed", func(value: Vector2): player.set_mobile_direction(value))
 
 	var enter_button := Button.new()
 	enter_button.text = "سوار / پیاده شدن"
