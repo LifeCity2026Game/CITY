@@ -52,6 +52,9 @@ func _build_city_command_map() -> void:
 	city_map.name = "CityCommandMap"
 	city_map.set_script(CITY_MAP_SCRIPT)
 	add_child(city_map)
+	var army := get_node_or_null("ArmyCommandSystem")
+	if army != null and city_map.has_signal("destination_selected"):
+		city_map.destination_selected.connect(army.set_map_destination)
 
 func _build_city_services() -> void:
 	var services := Node.new()
@@ -141,24 +144,38 @@ func _build_world() -> void:
 			building.name = "Building_%d_%d" % [x, z]
 			building.position = Vector3(px, height / 2.0, pz)
 			building.add_to_group("city_buildings")
+			building.set_meta("map_label", "ساختمان مسکونی")
 			add_child(building)
 			_build_interior_building(building, width, height, 11.0, color)
+			var building_label := Label3D.new()
+			building_label.text = "ساختمان مسکونی"
+			building_label.position = Vector3(0, height * 0.5 + 1.1, 0)
+			building_label.font_size = 22
+			building_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			building_label.modulate = Color(1.0, 0.94, 0.72)
+			building.add_child(building_label)
 
 	_add_service("BANK CENTRAL", Vector3(-29, 4, 28), Color(0.72, 0.61, 0.25))
 	_add_service("CITY BANK", Vector3(29, 4, 28), Color(0.2, 0.48, 0.76))
 	_add_service("CAR DEALERSHIP", Vector3(30, 4, 52), Color(0.2, 0.62, 0.48))
 	_add_service("GOVERNMENT", Vector3(30, 4, -52), Color(0.36, 0.4, 0.52))
+	_add_service("ستاد ارتش", Vector3(30, 4, -28), Color(0.28, 0.38, 0.32))
+	_add_service("وزارت اطلاعات", Vector3(-30, 4, -28), Color(0.28, 0.32, 0.46))
+	_add_service("بیمارستان", Vector3(-54, 4, 0), Color(0.72, 0.78, 0.82))
+	_add_service("شهرداری", Vector3(54, 4, 0), Color(0.58, 0.54, 0.36))
+	_add_service("وزارت کار", Vector3(-54, 4, -28), Color(0.42, 0.56, 0.48))
 
 func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
 	var service := StaticBody3D.new()
 	service.name = label_text
 	service.position = pos
 	service.add_to_group("city_buildings")
+	service.set_meta("map_label", label_text)
 	add_child(service)
 	_build_interior_building(service, 17.0, 8.0, 13.0, color)
 	var label := Label3D.new()
 	label.text = label_text
-	label.position = pos + Vector3(0, 5.2, 6.7)
+	label.position = Vector3(0, 5.2, 6.7)
 	label.font_size = 32
 	label.modulate = Color.WHITE
 	add_child(label)
