@@ -40,6 +40,8 @@ var _target: LineEdit
 var _catalog: OptionButton
 var _service: OptionButton
 var _job_picker: OptionButton
+var _property_picker: OptionButton
+var _delivered_inventory: Array = []
 var _owner_id := "PLAYER-001"
 
 func _ready() -> void:
@@ -70,6 +72,7 @@ func _load_state() -> void:
 		_data_days = int(cfg.get_value("city", "data_days", 0))
 		_marriage_records = cfg.get_value("city", "marriages", [])
 		_orders = cfg.get_value("city", "orders", [])
+		_delivered_inventory = cfg.get_value("city", "delivered_inventory", [])
 
 func _save_state() -> void:
 	var cfg := ConfigFile.new()
@@ -81,6 +84,7 @@ func _save_state() -> void:
 	cfg.set_value("city", "data_days", _data_days)
 	cfg.set_value("city", "marriages", _marriage_records)
 	cfg.set_value("city", "orders", _orders)
+	cfg.set_value("city", "delivered_inventory", _delivered_inventory)
 	cfg.save(SAVE_PATH)
 
 func _build_ui() -> void:
@@ -137,9 +141,14 @@ func _build_ui() -> void:
 	_job_picker = OptionButton.new()
 	for job in JOBS: _job_picker.add_item(job)
 	root.add_child(_job_picker)
+	_property_picker = OptionButton.new()
+	_property_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(_property_picker)
+	_refresh_property_picker()
 	var rows := [
 		[["خرید ملک", _buy_property],["دارایی‌های من", _show_properties]],
 		[["خرید وسیله خانه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
+		[["موجودی سفارش‌های تحویل‌شده", _show_delivered_inventory],["به‌روزرسانی فهرست خانه‌ها", _refresh_property_picker]],
 		[["درخواست شغل", _apply_job],["وضعیت درخواست‌ها", _show_jobs]],
 		[["دریافت سیم‌کارت", _buy_sim],["خرید بسته اینترنت", _buy_data]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
@@ -187,7 +196,8 @@ func _buy_property() -> void:
 			_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
 			_registry.update_citizen_field(_owner_id, "home_addresses", _owned_home_addresses())
 		_save_state()
-		_set_status("ملک خریداری شد و خالی است: %s. برای چیدمان از فروشگاه لوازم خانگی خرید کن." % p.address)
+		_refresh_property_picker()
+		_set_status("ملک خریداری شد و خالی است: %s. برای چیدمان، ابتدا همان خانه را از فهرست انتخاب کن." % p.address)
 	else:
 		_set_status("خرید ملک انجام نشد؛ رمز یا موجودی حساب را بررسی کن.")
 
@@ -210,29 +220,56 @@ func _show_properties() -> void:
 			lines.append("%s | %s | %s" % [p.name,p.address,"مبله" if p.get("furnished",false) else "خالی"])
 	_set_status("\n".join(lines))
 
+func _refresh_property_picker() -> void:
+	if not is_instance_valid(_property_picker):
+		return
+	_property_picker.clear()
+	for property in _properties:
+		if String(property.get("owner", "")) != _owner_id:
+			continue
+		var index := _property_picker.item_count
+		_property_picker.add_item("%s | %s" % [String(property.get("name", "ملک")), String(property.get("address", ""))])
+		_property_picker.set_item_metadata(index, String(property.get("address", "")))
+
+func _selected_owned_property_index() -> int:
+	if not is_instance_valid(_property_picker) or _property_picker.item_count == 0:
+		return -1
+	var address := String(_property_picker.get_item_metadata(_property_picker.selected))
+	for i in range(_properties.size()):
+		if String(_properties[i].get("owner", "")) == _owner_id and String(_properties[i].get("address", "")) == address:
+			return i
+	return -1
+
 func _buy_shop_item() -> void:
-	if _properties.is_empty():
-		_set_status("ابتدا باید خانه بخری.")
+	var property_index := _selected_owned_property_index()
+	if property_index < 0:
+		_set_status("ابتدا یک خانه متعلق به خودت بخر و از فهرست انتخاب کن.")
 		return
 	var item: Dictionary = SHOP_CATALOG[_service.selected]
 	if not _purchase(int(item.price), String(item.name)):
 		_set_status("خرید ناموفق؛ رمز یا موجودی را بررسی کن.")
 		return
-	var key := String(_properties[-1].get("address",""))
-	if not _furnishings.has(key): _furnishings[key] = []
+	var key := String(_properties[property_index].get("address", ""))
+	if not _furnishings.has(key):
+		_furnishings[key] = []
 	_furnishings[key].append(item.name)
-	_properties[-1]["furnished"] = true
-	if _registry != null: _registry.update_citizen_field(_owner_id,"homes",_owned_home_names())
+	_properties[property_index]["furnished"] = true
+	if _registry != null:
+		_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
 	_save_state()
-	_set_status("%s به وسایل خانه اضافه شد." % item.name)
+	_set_status("%s به وسایل خانه «%s» اضافه شد." % [String(item.name), key])
 
 func _show_furnishings() -> void:
-	var lines := ["وسایل خانه‌ها:"]
-	for address in _furnishings:
-		var items: Array = _furnishings[address]
+	var lines := ["وسایل خانه‌های متعلق به تو:"]
+	for property in _properties:
+		if String(property.get("owner", "")) != _owner_id:
+			continue
+		var address := String(property.get("address", ""))
+		var items: Array = _furnishings.get(address, [])
 		var item_names := PackedStringArray()
-		for item in items: item_names.append(String(item))
-		lines.append("%s: %s" % [address, ", ".join(item_names)])
+		for item in items:
+			item_names.append(String(item))
+		lines.append("%s: %s" % [address, ", ".join(item_names) if not item_names.is_empty() else "هنوز وسیله‌ای ندارد"])
 	_set_status("\n".join(lines))
 
 func _apply_job() -> void:
@@ -308,10 +345,30 @@ func _place_order() -> void:
 func _show_orders() -> void:
 	var lines := ["سفارش‌ها:"]
 	for o in _orders:
-		var today := _economy.game_day if _economy != null else 1
-		var delivered := today >= int(o.delivery_day)
-		lines.append("%s | %s" % [o.item,"تحویل‌شده" if delivered else "در انتظار تحویل"])
+		lines.append("%s | %s | روز تحویل: %s" % [String(o.get("item", "")), String(o.get("status", "در انتظار تحویل")), str(o.get("delivery_day", "?"))])
 	_set_status("\n".join(lines))
+
+func _show_delivered_inventory() -> void:
+	var lines := ["موجودی سفارش‌های تحویل‌شده:"]
+	for item in _delivered_inventory:
+		lines.append("• " + String(item))
+	if _delivered_inventory.is_empty():
+		lines.append("هنوز سفارشی تحویل نشده است.")
+	_set_status("\n".join(lines))
+
+func _process(_delta: float) -> void:
+	if _economy == null:
+		return
+	var changed := false
+	for i in range(_orders.size()):
+		var order: Dictionary = _orders[i]
+		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
+			order["status"] = "تحویل‌شده"
+			_delivered_inventory.append(String(order.get("item", "سفارش")))
+			_orders[i] = order
+			changed = true
+	if changed:
+		_save_state()
 
 func _refresh_status() -> void:
 	_set_status("خدمات محلی فعال‌اند. برای خرید، مبلغ و رمز حساب آزمایشی را وارد کن. رمز حساب اولیه فعلاً 1234 است.")
