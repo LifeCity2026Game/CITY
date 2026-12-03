@@ -247,7 +247,7 @@ func _build_npcs() -> void:
 		npc.set_meta("citizen_info", "شناسه: NPC-%03d | نام: %s | شغل: شهروند | وضعیت: فعال" % [i + 1, label.text])
 		var economy_node := get_node_or_null("EconomySystem")
 		if economy_node != null:
-			var npc_account := economy_node.register_npc_account(label.text, i + 1)
+			var npc_account: String = economy_node.register_npc_account(label.text, i + 1)
 			var registry := get_node_or_null("CitizenRegistry")
 			if registry != null:
 				registry.register_citizen("NPC-%03d" % (i + 1), label.text, "NPC", "شهروند", npc_account)
