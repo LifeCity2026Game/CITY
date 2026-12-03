@@ -14,12 +14,12 @@ const SAVE_PATH := "user://lifecity_economy.cfg"
 
 var game_day := 1
 var state_treasury := 0
-var prison_records: Array[Dictionary] = []
-var online_orders: Array[Dictionary] = []
+var prison_records: Array = []
+var online_orders: Array = []
 var _day_seconds := 0.0
 var _accounts: Dictionary = {}
 var _checks: Dictionary = {}
-var _ledger: Array[Dictionary] = []
+var _ledger: Array = []
 var _active_account := "PLAYER-001"
 var _account_owner := "بازیکن"
 var _pin_salt := ""
