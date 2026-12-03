@@ -3,6 +3,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
+const VEHICLE_MODEL_FACTORY_SCRIPT = preload("res://scripts/vehicle_model_factory.gd")
 const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
 const CITY_MAP_SCRIPT = preload("res://scripts/city_command_map.gd")
 const ECONOMY_SCRIPT = preload("res://scripts/economy_system.gd")
@@ -14,15 +15,15 @@ var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
 
 const VEHICLES := [
-	{"name":"DENA","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34)},
-	{"name":"PEUGEOT 207","length":4.0,"width":1.75,"height":1.48,"color":Color(0.72,0.12,0.10)},
-	{"name":"LAND CRUISER","length":4.95,"width":1.98,"height":1.9,"color":Color(0.18,0.2,0.17)},
-	{"name":"VXR","length":4.7,"width":1.85,"height":1.42,"color":Color(0.76,0.72,0.58)},
-	{"name":"FERRARI","length":4.5,"width":1.95,"height":1.2,"color":Color(0.82,0.035,0.025)},
-	{"name":"LAMBORGHINI","length":4.55,"width":2.0,"height":1.16,"color":Color(0.88,0.68,0.025)},
-	{"name":"TIBA","length":3.9,"width":1.64,"height":1.45,"color":Color(0.68,0.7,0.72)},
-	{"name":"TIBA 2","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62)},
-	{"name":"PRIDE","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74)}
+	{"name":"DENA PLUS","kind":"sedan","transmission":"manual","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34)},
+	{"name":"PEUGEOT 207","kind":"hatchback","transmission":"manual","length":4.0,"width":1.75,"height":1.48,"color":Color(0.72,0.12,0.10)},
+	{"name":"LAND CRUISER","kind":"suv","transmission":"automatic","length":4.95,"width":1.98,"height":1.9,"color":Color(0.18,0.2,0.17)},
+	{"name":"LEXUS RX","kind":"crossover","transmission":"automatic","length":4.7,"width":1.85,"height":1.72,"color":Color(0.76,0.72,0.58)},
+	{"name":"FERRARI 488","kind":"sports","transmission":"automatic","length":4.5,"width":1.95,"height":1.2,"color":Color(0.82,0.035,0.025)},
+	{"name":"LAMBORGHINI AVENTADOR","kind":"supercar","transmission":"automatic","length":4.55,"width":2.0,"height":1.16,"color":Color(0.88,0.68,0.025)},
+	{"name":"TIBA","kind":"compact","transmission":"manual","length":3.9,"width":1.64,"height":1.45,"color":Color(0.68,0.7,0.72)},
+	{"name":"TIBA 2","kind":"hatchback","transmission":"manual","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62)},
+	{"name":"PRIDE 131","kind":"compact","transmission":"manual","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74)}
 ]
 
 func _process(_delta: float) -> void:
@@ -300,7 +301,7 @@ func _build_vehicle_showroom() -> void:
 		car.position = Vector3(-5.0, 0.0, 8.0) if i == 0 else Vector3(-68.0 + float(i % 3) * 12.0, 0.0, 56.0 + float(i / 3) * 8.0)
 		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
-		_setup_vehicle_interactions(car, data, i == 0)
+		_setup_vehicle_interactions(car, data, true)
 		add_child(car)
 		vehicles.append(car)
 		var label := Label3D.new()
@@ -396,90 +397,7 @@ func _format_price(index: int) -> String:
 	return prices[index] + " $"
 
 func _build_car_model(root: Node3D, data: Dictionary) -> void:
-	var length: float = data.length
-	var width: float = data.width
-	var height: float = data.height
-	var paint: Color = data.color
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(width, 0.48, length)
-	body.mesh = body_mesh
-	body.material_override = _material(paint,0.55,0.28)
-	body.position.y = 0.68
-	root.add_child(body)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(width*0.78,height*0.48,length*0.48)
-	cabin.mesh = cabin_mesh
-	cabin.material_override = _material(paint.lightened(0.12),0.35,0.3)
-	cabin.position = Vector3(0,0.68+height*0.42,-0.12)
-	root.add_child(cabin)
-	var glass := _material(Color(0.055,0.12,0.17,0.82),0.25,0.12)
-	_add_box(root,"Front windshield",Vector3(0,1.02,-length*0.17),Vector3(width*0.73,0.34,0.045),Color(0.06,0.13,0.18),false)
-	_add_box(root,"Rear windshield",Vector3(0,1.02,length*0.2),Vector3(width*0.73,0.32,0.045),Color(0.06,0.13,0.18),false)
-	for side in [-1.0,1.0]:
-		_add_box(root,"Side glass",Vector3(side*width*0.395,1.02,-0.12),Vector3(0.035,0.34,length*0.42),Color(0.06,0.13,0.18),false)
-		for zpos in [-length*0.32,length*0.32]:
-			var wheel := MeshInstance3D.new()
-			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.34
-			wheel_mesh.bottom_radius = 0.34
-			wheel_mesh.height = 0.22
-			wheel.mesh = wheel_mesh
-			wheel.material_override = _material(Color(0.025,0.025,0.03),0.05,0.9)
-			wheel.position = Vector3(side*(width*0.5+0.04),0.4,zpos)
-			wheel.rotation.z = PI/2.0
-			root.add_child(wheel)
-			var hub := MeshInstance3D.new()
-			var hub_mesh := CylinderMesh.new()
-			hub_mesh.top_radius = 0.17
-			hub_mesh.bottom_radius = 0.17
-			hub_mesh.height = 0.235
-			hub.mesh = hub_mesh
-			hub.material_override = _material(Color(0.62,0.65,0.68),0.8,0.22)
-			hub.position = wheel.position
-			hub.rotation.z = PI/2.0
-			root.add_child(hub)
-	for side in [-1.0,1.0]:
-		_add_box(root,"Headlight",Vector3(side*width*0.34,0.72,-length*0.505),Vector3(0.32,0.14,0.045),Color(0.92,0.94,0.82),false)
-		_add_box(root,"Tail light",Vector3(side*width*0.34,0.72,length*0.505),Vector3(0.28,0.18,0.045),Color(0.7,0.035,0.02),false)
-	_add_box(root,"Front grille",Vector3(0,0.62,-length*0.51),Vector3(width*0.34,0.2,0.04),Color(0.035,0.04,0.045),false)
-	# Simplified visible cabin details: seats, dashboard, steering wheel and center console.
-	for side in [-1.0,1.0]:
-		_add_box(root,"Front seat",Vector3(side*0.25,0.88,-0.2),Vector3(0.34,0.42,0.32),Color(0.12,0.12,0.13),false)
-	_add_box(root,"Dashboard",Vector3(0,0.94,-0.68),Vector3(width*0.72,0.16,0.2),Color(0.055,0.06,0.07),false)
-	_add_box(root,"Center console",Vector3(0,0.82,-0.08),Vector3(0.18,0.18,0.62),Color(0.09,0.09,0.1),false)
-	if String(data.name) == "DENA":
-		var dena_trim := _material(Color(0.16, 0.17, 0.18), 0.35, 0.3)
-		var chrome := _material(Color(0.72, 0.75, 0.78), 0.82, 0.2)
-		for side in [-1.0, 1.0]:
-			_add_box(root, "Dena side mirror", Vector3(side * width * 0.49, 1.12, -length * 0.25), Vector3(0.16, 0.12, 0.22), paint, false)
-			_add_box(root, "Dena door handle", Vector3(side * width * 0.405, 0.78, -0.02), Vector3(0.035, 0.045, 0.22), Color(0.7, 0.72, 0.74), false)
-			_add_box(root, "Dena fog lamp", Vector3(side * width * 0.31, 0.48, -length * 0.505), Vector3(0.18, 0.09, 0.035), Color(0.85, 0.9, 0.82), false)
-		_add_box(root, "Dena chrome grille upper", Vector3(0, 0.78, -length * 0.515), Vector3(width * 0.38, 0.045, 0.045), chrome.albedo_color, false)
-		_add_box(root, "Dena grille lower", Vector3(0, 0.53, -length * 0.515), Vector3(width * 0.42, 0.055, 0.04), Color(0.025, 0.03, 0.035), false)
-		_add_box(root, "Dena instrument cluster", Vector3(0, 1.02, -0.58), Vector3(0.48, 0.11, 0.08), dena_trim.albedo_color, false)
-		var steering := MeshInstance3D.new()
-		var steering_mesh := TorusMesh.new()
-		steering_mesh.inner_radius = 0.105
-		steering_mesh.outer_radius = 0.135
-		steering.name = "SteeringWheel"
-		steering.mesh = steering_mesh
-		steering.material_override = dena_trim
-		steering.position = Vector3(-0.43, 1.02, -0.53)
-		root.add_child(steering)
-		_add_box(root, "Dena steering column", Vector3(-0.43, 0.93, -0.5), Vector3(0.07, 0.16, 0.12), dena_trim.albedo_color, false)
-		var cabin_fan_node := Node3D.new()
-		cabin_fan_node.name = "CabinVentFan"
-		cabin_fan_node.position = Vector3(0, 1.0, -0.52)
-		root.add_child(cabin_fan_node)
-		var fan_blade := MeshInstance3D.new()
-		var fan_blade_mesh := BoxMesh.new()
-		fan_blade_mesh.size = Vector3(0.22, 0.025, 0.045)
-		fan_blade.mesh = fan_blade_mesh
-		fan_blade.material_override = dena_trim
-		cabin_fan_node.add_child(fan_blade)
-		root.set("cabin_fan", cabin_fan_node)
+	VEHICLE_MODEL_FACTORY_SCRIPT.build(root, data)
 
 func _build_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
