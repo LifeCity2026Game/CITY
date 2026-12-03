@@ -236,7 +236,7 @@ static func _build_exterior_details(root: Node3D, length: float, width: float, k
 	var front_z := -length * 0.505
 	var rear_z := length * 0.505
 	_add_box(root, "FrontBumper", Vector3(0, 0.43, front_z), Vector3(width * 0.94, 0.22, 0.16), paint.albedo_color, 0.0, 0.3)
-	_add_box(root, "RearBumper", Vector3(0, 0.43, rear_z), Vector3(width * 0.94, 0.22, 0.16), paint, 0.0, 0.3)
+	_add_box(root, "RearBumper", Vector3(0, 0.43, rear_z), Vector3(width * 0.94, 0.22, 0.16), paint.albedo_color, 0.0, 0.3)
 	var grille_width := width * (0.32 if kind not in ["suv", "crossover"] else 0.48)
 	var grille_height := 0.22 if kind not in ["sports", "supercar"] else 0.13
 	_add_box(root, "FrontGrille", Vector3(0, 0.65, front_z - 0.045), Vector3(grille_width, grille_height, 0.055), dark.albedo_color, 0.0, 0.4)
