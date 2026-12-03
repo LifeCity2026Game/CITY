@@ -58,6 +58,18 @@ func _process(delta: float) -> void:
 		if _data_days > 0:
 			_data_days -= 1
 			_save_state()
+	if _economy == null:
+		return
+	var changed := false
+	for i in range(_orders.size()):
+		var order: Dictionary = _orders[i]
+		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
+			order["status"] = "تحویل‌شده"
+			_delivered_inventory.append(String(order.get("item", "سفارش")))
+			_orders[i] = order
+			changed = true
+	if changed:
+		_save_state()
 
 var _day_timer := 0.0
 
@@ -356,19 +368,7 @@ func _show_delivered_inventory() -> void:
 		lines.append("هنوز سفارشی تحویل نشده است.")
 	_set_status("\n".join(lines))
 
-func _process(_delta: float) -> void:
-	if _economy == null:
-		return
-	var changed := false
-	for i in range(_orders.size()):
-		var order: Dictionary = _orders[i]
-		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
-			order["status"] = "تحویل‌شده"
-			_delivered_inventory.append(String(order.get("item", "سفارش")))
-			_orders[i] = order
-			changed = true
-	if changed:
-		_save_state()
+
 
 func _refresh_status() -> void:
 	_set_status("خدمات محلی فعال‌اند. برای خرید، مبلغ و رمز حساب آزمایشی را وارد کن. رمز حساب اولیه فعلاً 1234 است.")
