@@ -223,7 +223,7 @@ static func _build_wheels(root: Node3D, length: float, width: float, kind: Strin
 				spoke_node.rotation.y = side * PI * 0.5
 				root.add_child(spoke_node)
 
-static func _build_exterior_details(root: Node3D, length: float, width: float, kind: String, paint: Material, dark: Material, chrome: Material, headlamp: Material, tail_lamp: Material, profile: Dictionary) -> void:
+static func _build_exterior_details(root: Node3D, length: float, width: float, kind: String, paint: StandardMaterial3D, dark: StandardMaterial3D, chrome: StandardMaterial3D, headlamp: StandardMaterial3D, tail_lamp: StandardMaterial3D, profile: Dictionary) -> void:
 	var front_z := -length * 0.505
 	var rear_z := length * 0.505
 	_add_box(root, "FrontBumper", Vector3(0, 0.43, front_z), Vector3(width * 0.94, 0.22, 0.16), paint, 0.0, 0.3)
@@ -252,7 +252,7 @@ static func _build_exterior_details(root: Node3D, length: float, width: float, k
 		_add_box(root, "RearDeckVent", Vector3(0, 0.88, length * 0.30), Vector3(width * 0.45, 0.025, 0.35), dark.albedo_color, 0.0, 0.8)
 	_add_box(root, "RearLicensePlate", Vector3(0, 0.53, rear_z + 0.08), Vector3(0.34, 0.12, 0.025), chrome.albedo_color, 0.0, 0.4)
 
-static func _build_interior(root: Node3D, length: float, width: float, kind: String, trim: Material, chrome: Material) -> void:
+static func _build_interior(root: Node3D, length: float, width: float, kind: String, trim: StandardMaterial3D, chrome: StandardMaterial3D) -> void:
 	_add_box(root, "CabinFloor", Vector3(0, 0.89, 0.015), Vector3(width * 0.70, 0.08, length * 0.42), trim.albedo_color, 0.0, 0.9)
 	for row in [ -0.16, 0.20 ]:
 		for side in [-1.0, 1.0]:
@@ -275,6 +275,16 @@ static func _build_interior(root: Node3D, length: float, width: float, kind: Str
 	_add_box(root, "GearSelector", Vector3(width * 0.10, 1.08, -0.02), Vector3(0.07, 0.16, 0.08), chrome.albedo_color, 0.0, 0.35)
 	if kind in ["suv", "crossover"]:
 		_add_box(root, "ThirdRowSeat", Vector3(0, 1.02, length * 0.28), Vector3(width * 0.46, 0.14, 0.30), trim.albedo_color, 0.0, 0.8)
+	var fan := Node3D.new()
+	fan.name = "CabinVentFan"
+	fan.position = Vector3(0, 1.14, -length * 0.20)
+	root.add_child(fan)
+	var fan_blade := MeshInstance3D.new()
+	var fan_mesh := BoxMesh.new()
+	fan_mesh.size = Vector3(0.20, 0.025, 0.04)
+	fan_blade.mesh = fan_mesh
+	fan_blade.material_override = trim
+	fan.add_child(fan_blade)
 
 static func _add_quad(root: Node3D, label: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Material) -> void:
 	var surface := SurfaceTool.new()
