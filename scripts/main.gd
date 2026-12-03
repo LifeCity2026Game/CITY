@@ -6,6 +6,7 @@ const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
 const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
 const CITY_MAP_SCRIPT = preload("res://scripts/city_command_map.gd")
 const ECONOMY_SCRIPT = preload("res://scripts/economy_system.gd")
+const CITIZEN_REGISTRY_SCRIPT = preload("res://scripts/citizen_registry.gd")
 const MOBILE_JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
@@ -32,6 +33,7 @@ func _ready() -> void:
 	_build_player()
 	_build_vehicle_showroom()
 	_build_economy_system()
+	_build_citizen_registry()
 	_build_npcs()
 	_build_mobile_controls()
 	_build_army_command()
@@ -48,6 +50,13 @@ func _build_city_command_map() -> void:
 	city_map.name = "CityCommandMap"
 	city_map.set_script(CITY_MAP_SCRIPT)
 	add_child(city_map)
+
+func _build_citizen_registry() -> void:
+	var registry := Node.new()
+	registry.name = "CitizenRegistry"
+	registry.set_script(CITIZEN_REGISTRY_SCRIPT)
+	add_child(registry)
+	registry.register_citizen("PLAYER-001", "بازیکن", "بازیکن محلی", "شهروند", "PLAYER-001")
 
 func _build_economy_system() -> void:
 	var economy := Node.new()
@@ -230,7 +239,10 @@ func _build_npcs() -> void:
 		npc.set_meta("citizen_info", "شناسه: NPC-%03d | نام: %s | شغل: شهروند | وضعیت: فعال" % [i + 1, label.text])
 		var economy_node := get_node_or_null("EconomySystem")
 		if economy_node != null:
-			economy_node.register_npc_account(label.text, i + 1)
+			var npc_account := economy_node.register_npc_account(label.text, i + 1)
+			var registry := get_node_or_null("CitizenRegistry")
+			if registry != null:
+				registry.register_citizen("NPC-%03d" % (i + 1), label.text, "NPC", "شهروند", npc_account)
 		label.position = Vector3(0,2.05,0)
 		label.font_size = 20
 		label.modulate = Color(1,1,1)
@@ -464,6 +476,18 @@ func _build_mobile_controls() -> void:
 	enter_button.size = Vector2(176, 52)
 	enter_button.pressed.connect(_toggle_vehicle_entry)
 	layer.add_child(enter_button)
+
+	var ministry_button := Button.new()
+	ministry_button.text = "وزارت اطلاعات"
+	ministry_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	ministry_button.position = Vector2(18, 18)
+	ministry_button.size = Vector2(150, 44)
+	ministry_button.pressed.connect(func():
+		var registry := get_node_or_null("CitizenRegistry")
+		if registry != null:
+			registry.toggle_panel()
+	)
+	layer.add_child(ministry_button)
 
 
 func _toggle_vehicle_entry() -> void:
