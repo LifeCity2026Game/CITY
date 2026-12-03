@@ -97,7 +97,7 @@ func _build_world() -> void:
 	var colors := [Color(0.55, 0.61, 0.68), Color(0.68, 0.58, 0.48), Color(0.46, 0.57, 0.65), Color(0.64, 0.67, 0.58)]
 	for x in range(-4, 5):
 		for z in range(-4, 5):
-			if abs(x) <= 2 and abs(z) <= 2:
+			if (abs(x) <= 2 and abs(z) <= 2) or (x <= -2 and x >= -3 and z >= 2 and z <= 3):
 				continue
 			var px := float(x) * 24.0
 			var pz := float(z) * 24.0
@@ -123,8 +123,8 @@ func _build_world() -> void:
 
 	_add_service("BANK CENTRAL", Vector3(-29, 4, 28), Color(0.72, 0.61, 0.25))
 	_add_service("CITY BANK", Vector3(29, 4, 28), Color(0.2, 0.48, 0.76))
-	_add_service("CAR DEALERSHIP", Vector3(0, 4, 50), Color(0.2, 0.62, 0.48))
-	_add_service("GOVERNMENT", Vector3(0, 4, -50), Color(0.36, 0.4, 0.52))
+	_add_service("CAR DEALERSHIP", Vector3(30, 4, 52), Color(0.2, 0.62, 0.48))
+	_add_service("GOVERNMENT", Vector3(30, 4, -52), Color(0.36, 0.4, 0.52))
 
 func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
 	var service := StaticBody3D.new()
@@ -158,7 +158,7 @@ func _build_player() -> void:
 	add_child(player)
 
 func _build_npcs() -> void:
-	var positions := [Vector3(-12,0,5),Vector3(12,0,8),Vector3(-24,0,25),Vector3(25,0,22),Vector3(7,0,35),Vector3(-8,0,-18)]
+	var positions := [Vector3(-13,0,13),Vector3(13,0,13),Vector3(-24,0,30),Vector3(24,0,30),Vector3(-13,0,36),Vector3(13,0,-22)]
 	for i in range(positions.size()):
 		var npc := Node3D.new()
 		npc.name = "NPC_%02d" % i
@@ -209,7 +209,7 @@ func _build_vehicle_showroom() -> void:
 		var data: Dictionary = VEHICLES[i]
 		var car := Node3D.new()
 		car.name = String(data.name).replace(" ","_")
-		car.position = Vector3(-20.0 + float(i % 3) * 20.0, 0.0, 64.0 + float(i / 3) * 9.0)
+		car.position = Vector3(-68.0 + float(i % 3) * 12.0, 0.0, 56.0 + float(i / 3) * 8.0)
 		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
 		_setup_vehicle_interactions(car, data, i == 0)
@@ -359,6 +359,36 @@ func _build_car_model(root: Node3D, data: Dictionary) -> void:
 		_add_box(root,"Front seat",Vector3(side*0.25,0.88,-0.2),Vector3(0.34,0.42,0.32),Color(0.12,0.12,0.13),false)
 	_add_box(root,"Dashboard",Vector3(0,0.94,-0.68),Vector3(width*0.72,0.16,0.2),Color(0.055,0.06,0.07),false)
 	_add_box(root,"Center console",Vector3(0,0.82,-0.08),Vector3(0.18,0.18,0.62),Color(0.09,0.09,0.1),false)
+	if String(data.name) == "DENA":
+		var dena_trim := _material(Color(0.16, 0.17, 0.18), 0.35, 0.3)
+		var chrome := _material(Color(0.72, 0.75, 0.78), 0.82, 0.2)
+		for side in [-1.0, 1.0]:
+			_add_box(root, "Dena side mirror", Vector3(side * width * 0.49, 1.12, -length * 0.25), Vector3(0.16, 0.12, 0.22), paint, false)
+			_add_box(root, "Dena door handle", Vector3(side * width * 0.405, 0.78, -0.02), Vector3(0.035, 0.045, 0.22), Color(0.7, 0.72, 0.74), false)
+			_add_box(root, "Dena fog lamp", Vector3(side * width * 0.31, 0.48, -length * 0.505), Vector3(0.18, 0.09, 0.035), Color(0.85, 0.9, 0.82), false)
+		_add_box(root, "Dena chrome grille upper", Vector3(0, 0.78, -length * 0.515), Vector3(width * 0.38, 0.045, 0.045), chrome.albedo_color, false)
+		_add_box(root, "Dena grille lower", Vector3(0, 0.53, -length * 0.515), Vector3(width * 0.42, 0.055, 0.04), Color(0.025, 0.03, 0.035), false)
+		_add_box(root, "Dena instrument cluster", Vector3(0, 1.02, -0.58), Vector3(0.48, 0.11, 0.08), dena_trim.albedo_color, false)
+		var steering := MeshInstance3D.new()
+		var steering_mesh := TorusMesh.new()
+		steering_mesh.inner_radius = 0.105
+		steering_mesh.outer_radius = 0.135
+		steering.mesh = steering_mesh
+		steering.material_override = dena_trim
+		steering.position = Vector3(-0.43, 1.02, -0.53)
+		root.add_child(steering)
+		_add_box(root, "Dena steering column", Vector3(-0.43, 0.93, -0.5), Vector3(0.07, 0.16, 0.12), dena_trim.albedo_color, false)
+		var cabin_fan_node := Node3D.new()
+		cabin_fan_node.name = "CabinVentFan"
+		cabin_fan_node.position = Vector3(0, 1.0, -0.52)
+		root.add_child(cabin_fan_node)
+		var fan_blade := MeshInstance3D.new()
+		var fan_blade_mesh := BoxMesh.new()
+		fan_blade_mesh.size = Vector3(0.22, 0.025, 0.045)
+		fan_blade.mesh = fan_blade_mesh
+		fan_blade.material_override = dena_trim
+		cabin_fan_node.add_child(fan_blade)
+		root.set("cabin_fan", cabin_fan_node)
 
 func _build_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
