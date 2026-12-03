@@ -39,6 +39,12 @@ static func _profile(kind: String, height: float) -> Dictionary:
 			return {"body_top": 0.91, "base_y": 0.91, "roof_y": maxf(height, 1.48), "roof_width": 0.68, "front_base": -0.25, "front_top": -0.13, "rear_top": 0.25, "rear_base": 0.47}
 		"compact":
 			return {"body_top": 0.86, "base_y": 0.87, "roof_y": maxf(height, 1.42), "roof_width": 0.68, "front_base": -0.24, "front_top": -0.12, "rear_top": 0.12, "rear_base": 0.36}
+		"tiba":
+			return {"body_top": 0.87, "base_y": 0.87, "roof_y": maxf(height, 1.44), "roof_width": 0.66, "front_base": -0.23, "front_top": -0.11, "rear_top": 0.10, "rear_base": 0.36}
+		"tiba2":
+			return {"body_top": 0.91, "base_y": 0.91, "roof_y": maxf(height, 1.48), "roof_width": 0.68, "front_base": -0.24, "front_top": -0.12, "rear_top": 0.24, "rear_base": 0.47}
+		"pride":
+			return {"body_top": 0.84, "base_y": 0.86, "roof_y": maxf(height, 1.42), "roof_width": 0.66, "front_base": -0.22, "front_top": -0.11, "rear_top": 0.11, "rear_base": 0.34}
 		_:
 			return {"body_top": 0.91, "base_y": 0.91, "roof_y": maxf(height, 1.46), "roof_width": 0.66, "front_base": -0.23, "front_top": -0.12, "rear_top": 0.11, "rear_base": 0.34}
 
@@ -244,7 +250,7 @@ static func _build_exterior_details(root: Node3D, length: float, width: float, k
 		for side in [-1.0, 1.0]:
 			_add_box(root, "RoofRail", Vector3(side * width * 0.31, float(profile.roof_y) + 0.035, 0.02), Vector3(0.045, 0.055, length * 0.48), chrome.albedo_color, 0.0, 0.3)
 		_add_box(root, "RearSpoiler", Vector3(0, float(profile.roof_y) - 0.02, length * 0.39), Vector3(width * 0.58, 0.07, 0.22), paint.albedo_color, 0.0, 0.3)
-	elif kind in ["hatchback", "compact"]:
+	elif kind in ["hatchback", "compact", "tiba2"]:
 		_add_box(root, "RearSpoiler", Vector3(0, float(profile.roof_y) + 0.01, length * 0.42), Vector3(width * 0.48, 0.06, 0.18), paint.albedo_color, 0.0, 0.3)
 	if kind in ["sports", "supercar"]:
 		_add_box(root, "FrontSplitter", Vector3(0, 0.28, front_z - 0.11), Vector3(width * 0.94, 0.045, 0.25), dark.albedo_color, 0.0, 0.7)
