@@ -176,9 +176,15 @@ static func _build_wheels(root: Node3D, length: float, width: float, kind: Strin
 	elif kind in ["sports", "supercar"]:
 		radius = 0.36
 	for side in [-1.0, 1.0]:
-		for z_factor in [-0.32, 0.32]:
+		for wheel_index in range(2):
+			var z_factor := -0.32 if wheel_index == 0 else 0.32
 			var z := length * z_factor
 			var x := side * (width * 0.5 + 0.025)
+			var wheel_root := Node3D.new()
+			wheel_root.name = "Wheel_%s_%s" % ["Front" if wheel_index == 0 else "Rear", "Left" if side < 0.0 else "Right"]
+			wheel_root.position = Vector3(x, radius + 0.05, z)
+			wheel_root.set_meta("wheel_radius", radius)
+			root.add_child(wheel_root)
 			var arch := MeshInstance3D.new()
 			arch.name = "WheelArchTrim"
 			var arch_mesh := TorusMesh.new()
@@ -186,7 +192,7 @@ static func _build_wheels(root: Node3D, length: float, width: float, kind: Strin
 			arch_mesh.outer_radius = radius * 1.12
 			arch.mesh = arch_mesh
 			arch.material_override = body_mat
-			arch.position = Vector3(x, radius + 0.05, z)
+			arch.position = wheel_root.position
 			arch.rotation.z = PI * 0.5
 			root.add_child(arch)
 			var tire := MeshInstance3D.new()
@@ -197,9 +203,8 @@ static func _build_wheels(root: Node3D, length: float, width: float, kind: Strin
 			tire_mesh.height = 0.24
 			tire.mesh = tire_mesh
 			tire.material_override = tire_mat
-			tire.position = Vector3(x, radius + 0.05, z)
 			tire.rotation.z = PI * 0.5
-			root.add_child(tire)
+			wheel_root.add_child(tire)
 			var rim := MeshInstance3D.new()
 			rim.name = "AlloyWheel"
 			var rim_mesh := CylinderMesh.new()
@@ -208,9 +213,8 @@ static func _build_wheels(root: Node3D, length: float, width: float, kind: Strin
 			rim_mesh.height = 0.252
 			rim.mesh = rim_mesh
 			rim.material_override = rim_mat
-			rim.position = tire.position
 			rim.rotation.z = PI * 0.5
-			root.add_child(rim)
+			wheel_root.add_child(rim)
 			var hub := MeshInstance3D.new()
 			var hub_mesh := CylinderMesh.new()
 			hub_mesh.top_radius = radius * 0.19
@@ -218,19 +222,16 @@ static func _build_wheels(root: Node3D, length: float, width: float, kind: Strin
 			hub_mesh.height = 0.26
 			hub.mesh = hub_mesh
 			hub.material_override = tire_mat
-			hub.position = tire.position
 			hub.rotation.z = PI * 0.5
-			root.add_child(hub)
+			wheel_root.add_child(hub)
 			for spoke in range(5):
 				var spoke_node := MeshInstance3D.new()
 				var spoke_mesh := BoxMesh.new()
 				spoke_mesh.size = Vector3(0.035, radius * 0.78, 0.025)
 				spoke_node.mesh = spoke_mesh
 				spoke_node.material_override = rim_mat
-				spoke_node.position = tire.position
 				spoke_node.rotation.x = float(spoke) * TAU / 5.0
-				spoke_node.rotation.y = side * PI * 0.5
-				root.add_child(spoke_node)
+				wheel_root.add_child(spoke_node)
 
 static func _build_exterior_details(root: Node3D, length: float, width: float, kind: String, paint: StandardMaterial3D, dark: StandardMaterial3D, chrome: StandardMaterial3D, headlamp: StandardMaterial3D, tail_lamp: StandardMaterial3D, profile: Dictionary) -> void:
 	var front_z := -length * 0.505
