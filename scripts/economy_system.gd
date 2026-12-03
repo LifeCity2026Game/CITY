@@ -111,6 +111,37 @@ func _record(kind: String, account_id: String, amount: int, details: String) -> 
 	transaction_recorded.emit(record)
 	_save_state()
 
+func register_npc_account(npc_name: String, npc_index: int) -> String:
+	var account_id := "NPC-%03d" % npc_index
+	if _accounts.has(account_id):
+		return account_id
+	var salt := Crypto.generate_random_bytes(16).hex_encode()
+	var generated_pin := "%04d" % (randi() % 10000)
+	_accounts[account_id] = {
+		"owner": npc_name,
+		"number": 1,
+		"balance": STARTING_BALANCE,
+		"pin_salt": salt,
+		"pin_hash": _hash_pin(generated_pin, salt),
+		"creator": false,
+		"active": true,
+		"npc": true
+	}
+	_record("افتتاح حساب NPC", account_id, STARTING_BALANCE, "حساب شهروند غیرقابل‌ورود برای بازیکن")
+	return account_id
+
+func central_bank_adjust_balance(account_id: String, amount: int, reason: String) -> bool:
+	if not _is_creator or not _accounts.has(account_id) or amount == 0:
+		return false
+	var account: Dictionary = _accounts[account_id]
+	if not bool(account.creator) and int(account.balance) + amount < 0:
+		return false
+	if not bool(account.creator):
+		account.balance = int(account.balance) + amount
+	_record("عملیات بانک مرکزی", account_id, amount, reason)
+	balance_changed.emit(account_id, int(account.balance))
+	return true
+
 func open_account(owner: String, pin: String) -> String:
 	if pin.length() != 4 or not pin.is_valid_int() or pin.to_int() < 0:
 		return ""
@@ -299,7 +330,8 @@ func _build_economy_ui() -> void:
 	header.add_child(close)
 	_account_picker = OptionButton.new()
 	for account_id in _accounts.keys():
-		_account_picker.add_item(String(account_id))
+		if String(_accounts[account_id].owner) == _account_owner:
+			_account_picker.add_item(String(account_id))
 	_account_picker.item_selected.connect(func(index: int):
 		_active_account = _account_picker.get_item_text(index)
 		_refresh_balance()
