@@ -145,6 +145,9 @@ func _process(delta: float) -> void:
 	var current := _unit.position
 	var next := current.move_toward(_target_position, UNIT_SPEED * delta)
 	_unit.position = next
+	if _route_points.is_empty() or _route_points[_route_points.size() - 1].distance_to(_unit.global_position) >= 1.5:
+		_route_points.append(_unit.global_position)
+		_unit.set_meta("route_points", _route_points)
 	if current.distance_to(_target_position) <= UNIT_SPEED * delta + 0.05:
 		_unit.position = _target_position
 		if _route_points.is_empty() or _route_points[_route_points.size() - 1] != _unit.global_position:
