@@ -21,6 +21,7 @@ var _target_position := Vector3.ZERO
 var _mission_active := false
 var _mission_name := ""
 var _branch_name := ""
+var _route_points := PackedVector3Array()
 
 func _ready() -> void:
 	_create_unit()
@@ -116,6 +117,9 @@ func _dispatch_mission() -> void:
 	_branch_name = _branch_picker.get_item_text(_branch_picker.selected)
 	var target_name := _target_picker.get_item_text(_target_picker.selected)
 	_target_position = TARGETS[target_name]
+	_route_points.clear()
+	_route_points.append(_unit.global_position)
+	_unit.set_meta("route_points", _route_points)
 	_mission_name = _mission_picker.get_item_text(_mission_picker.selected)
 	_mission_active = true
 	_dispatch_button.disabled = true
@@ -143,6 +147,9 @@ func _process(delta: float) -> void:
 	_unit.position = next
 	if current.distance_to(_target_position) <= UNIT_SPEED * delta + 0.05:
 		_unit.position = _target_position
+		if _route_points.is_empty() or _route_points[_route_points.size() - 1] != _unit.global_position:
+			_route_points.append(_unit.global_position)
+		_unit.set_meta("route_points", _route_points)
 		_mission_active = false
 		_dispatch_button.disabled = false
 		_status.text = "وضعیت: مأموریت تکمیل شد."
