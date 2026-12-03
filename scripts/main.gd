@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
+const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
 var player: CharacterBody3D
 
 const VEHICLES := [
@@ -23,6 +24,12 @@ func _ready() -> void:
 	_build_npcs()
 	_build_mobile_controls()
 	_build_army_command()
+
+func _build_army_command() -> void:
+	var command := Node3D.new()
+	command.name = "ArmyCommandSystem"
+	command.set_script(ARMY_COMMAND_SCRIPT)
+	add_child(command)
 
 func _material(color: Color, metallic: float = 0.0, roughness: float = 0.72) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
