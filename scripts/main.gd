@@ -385,7 +385,7 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 	var wheel_nodes: Array[Node3D] = []
 	for child in car.get_children():
 		if child is Node3D and String(child.name).begins_with("Wheel_"):
-			wheel_nodes.append(child)
+			wheel_nodes.append(child as Node3D)
 	car.set("wheel_nodes", wheel_nodes)
 	car.set("hood_pivot", hood)
 	car.set("trunk_pivot", trunk)
