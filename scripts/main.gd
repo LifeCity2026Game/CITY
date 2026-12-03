@@ -3,6 +3,7 @@ extends Node3D
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const VEHICLE_SYSTEMS_SCRIPT = preload("res://scripts/vehicle_interaction.gd")
 const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
+const CITY_MAP_SCRIPT = preload("res://scripts/city_command_map.gd")
 var player: CharacterBody3D
 
 const VEHICLES := [
@@ -24,12 +25,19 @@ func _ready() -> void:
 	_build_npcs()
 	_build_mobile_controls()
 	_build_army_command()
+	_build_city_command_map()
 
 func _build_army_command() -> void:
 	var command := Node3D.new()
 	command.name = "ArmyCommandSystem"
 	command.set_script(ARMY_COMMAND_SCRIPT)
 	add_child(command)
+
+func _build_city_command_map() -> void:
+	var city_map := Node3D.new()
+	city_map.name = "CityCommandMap"
+	city_map.set_script(CITY_MAP_SCRIPT)
+	add_child(city_map)
 
 func _material(color: Color, metallic: float = 0.0, roughness: float = 0.72) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -89,14 +97,29 @@ func _build_world() -> void:
 	var colors := [Color(0.55, 0.61, 0.68), Color(0.68, 0.58, 0.48), Color(0.46, 0.57, 0.65), Color(0.64, 0.67, 0.58)]
 	for x in range(-4, 5):
 		for z in range(-4, 5):
-			if abs(x) < 2 and abs(z) < 2:
+			if abs(x) <= 2 and abs(z) <= 2:
 				continue
 			var px := float(x) * 24.0
 			var pz := float(z) * 24.0
 			var height := float(9 + ((abs(x * 7 + z * 11) * 13) % 20))
 			var width := 10.0 + float((abs(x + z) % 3) * 1.5)
 			var color: Color = colors[abs(x * 3 + z * 5) % colors.size()]
-			_add_box(self, "Building_%d_%d" % [x, z], Vector3(px, height / 2.0, pz), Vector3(width, height, 11), color)
+			var building := StaticBody3D.new()
+			building.name = "Building_%d_%d" % [x, z]
+			building.position = Vector3(px, height / 2.0, pz)
+			building.add_to_group("city_buildings")
+			add_child(building)
+			var building_mesh := MeshInstance3D.new()
+			var box_mesh := BoxMesh.new()
+			box_mesh.size = Vector3(width, height, 11)
+			building_mesh.mesh = box_mesh
+			building_mesh.material_override = _material(color)
+			building.add_child(building_mesh)
+			var building_collision := CollisionShape3D.new()
+			var building_shape := BoxShape3D.new()
+			building_shape.size = box_mesh.size
+			building_collision.shape = building_shape
+			building.add_child(building_collision)
 
 	_add_service("BANK CENTRAL", Vector3(-29, 4, 28), Color(0.72, 0.61, 0.25))
 	_add_service("CITY BANK", Vector3(29, 4, 28), Color(0.2, 0.48, 0.76))
@@ -104,7 +127,22 @@ func _build_world() -> void:
 	_add_service("GOVERNMENT", Vector3(0, 4, -50), Color(0.36, 0.4, 0.52))
 
 func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
-	_add_box(self, label_text, pos, Vector3(17, 8, 13), color)
+	var service := StaticBody3D.new()
+	service.name = label_text
+	service.position = pos
+	service.add_to_group("city_buildings")
+	add_child(service)
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(17, 8, 13)
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = _material(color)
+	service.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = mesh.size
+	collision.shape = shape
+	service.add_child(collision)
 	var label := Label3D.new()
 	label.text = label_text
 	label.position = pos + Vector3(0, 5.2, 6.7)
@@ -126,6 +164,8 @@ func _build_npcs() -> void:
 		npc.name = "NPC_%02d" % i
 		npc.position = positions[i]
 		add_child(npc)
+		npc.add_to_group("citizens")
+		npc.set_meta("citizen_info", "شناسه: NPC-%03d | شغل: شهروند | وضعیت: فعال" % (i + 1))
 		var skin_colors := [Color(0.72,0.49,0.34),Color(0.88,0.68,0.52),Color(0.48,0.31,0.22)]
 		var skin := _material(skin_colors[i % skin_colors.size()])
 		var clothes := _material([Color(0.16,0.32,0.55),Color(0.35,0.22,0.16),Color(0.12,0.42,0.28)][i % 3])
@@ -138,6 +178,7 @@ func _build_npcs() -> void:
 			_add_box(npc,"Shoe",Vector3(side*0.13,0.08,-0.04),Vector3(0.18,0.12,0.28),Color(0.035,0.035,0.04),false)
 		var label := Label3D.new()
 		label.text = ["Reza","Sara","Arman","Nika","Farhad","Mina"][i]
+		npc.set_meta("citizen_info", "شناسه: NPC-%03d | نام: %s | شغل: شهروند | وضعیت: فعال" % [i + 1, label.text])
 		label.position = Vector3(0,2.05,0)
 		label.font_size = 20
 		label.modulate = Color(1,1,1)
