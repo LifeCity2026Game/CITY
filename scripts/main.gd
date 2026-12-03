@@ -24,11 +24,11 @@ func _ready() -> void:
 	_build_world()
 	_build_player()
 	_build_vehicle_showroom()
+	_build_economy_system()
 	_build_npcs()
 	_build_mobile_controls()
 	_build_army_command()
 	_build_city_command_map()
-	_build_economy_system()
 
 func _build_army_command() -> void:
 	var command := Node3D.new()
@@ -188,6 +188,9 @@ func _build_npcs() -> void:
 		var label := Label3D.new()
 		label.text = ["Reza","Sara","Arman","Nika","Farhad","Mina"][i]
 		npc.set_meta("citizen_info", "شناسه: NPC-%03d | نام: %s | شغل: شهروند | وضعیت: فعال" % [i + 1, label.text])
+		var economy_node := get_node_or_null("EconomySystem")
+		if economy_node != null:
+			economy_node.register_npc_account(label.text, i + 1)
 		label.position = Vector3(0,2.05,0)
 		label.font_size = 20
 		label.modulate = Color(1,1,1)
