@@ -47,6 +47,10 @@ jobs:
         run: |
           godot --headless --path . --quit-after 5
 
+      - name: Test mobile camera and vehicle touch panels
+        run: |
+          godot --headless --path . --script res://tests/mobile_controls_smoke_test.gd
+
       - name: Export debug APK
         run: |
           mkdir -p build
