@@ -9,12 +9,13 @@ func _fail(message: String) -> void:
 
 func _run_checks() -> void:
 	var player_script := load("res://scripts/player.gd")
-	var player := CharacterBody3D.new()
+	var player: Variant = CharacterBody3D.new()
 	player.set_script(player_script)
 	root.add_child(player)
 	await process_frame
 
-	if player.camera_pivot == null:
+	var camera_pivot := player.get("camera_pivot") as Node3D
+	if camera_pivot == null:
 		_fail("Player camera pivot was not created")
 		return
 
@@ -30,7 +31,7 @@ func _run_checks() -> void:
 	left_drag.position = Vector2(900, 400)
 	left_drag.relative = Vector2(18, 0)
 	player._unhandled_input(left_drag)
-	if absf(player.camera_pivot.rotation.y) > 0.0001:
+	if absf(camera_pivot.rotation.y) > 0.0001:
 		_fail("Joystick finger incorrectly rotated the camera")
 		return
 
@@ -52,7 +53,7 @@ func _run_checks() -> void:
 		_fail("Camera sensitivity is still too high")
 		return
 
-	var vehicle := Node3D.new()
+	var vehicle: Variant = Node3D.new()
 	vehicle.set_script(load("res://scripts/vehicle_interaction.gd"))
 	vehicle.set("show_touch_panel", true)
 	vehicle.set("transmission_mode", "manual")
