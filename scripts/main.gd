@@ -31,6 +31,8 @@ func _process(_delta: float) -> void:
 		player.global_position = current_vehicle.global_position + current_vehicle.global_transform.basis * Vector3(0.0, 0.2, 2.3)
 
 func _ready() -> void:
+	if OS.has_feature("mobile"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_build_world()
 	_build_player()
 	_build_vehicle_showroom()
@@ -105,7 +107,14 @@ func _build_world() -> void:
 	var environment := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
-	env.sky = Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.38, 0.68)
+	sky_material.sky_horizon_color = Color(0.62, 0.76, 0.88)
+	sky_material.ground_bottom_color = Color(0.12, 0.16, 0.19)
+	sky_material.ground_horizon_color = Color(0.42, 0.48, 0.5)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.69, 0.8)
 	env.ambient_light_energy = 0.85
@@ -113,7 +122,7 @@ func _build_world() -> void:
 	env.tonemap_exposure = 1.05
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.7, 0.78)
-	env.fog_density = 0.0018
+	env.fog_density = 0.0007
 	environment.environment = env
 	add_child(environment)
 
