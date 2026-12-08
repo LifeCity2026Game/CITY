@@ -2,7 +2,8 @@ extends CharacterBody3D
 
 @export var move_speed: float = 6.0
 @export var gravity: float = 18.0
-@export var camera_sensitivity: float = 0.008
+@export var camera_sensitivity: float = 0.0032
+var camera_touch_id: int = -1
 var mobile_direction := Vector2.ZERO
 var camera_pivot: Node3D
 var camera: Camera3D
@@ -105,14 +106,29 @@ func set_mobile_axis(axis: String, pressed: bool) -> void:
 		"back": mobile_direction.y = -1.0 if pressed else 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.34:
-		var drag := event.relative.limit_length(45.0)
-		camera_pivot.rotation.y -= drag.x * camera_sensitivity * 0.55
-		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - drag.y * camera_sensitivity * 0.55, deg_to_rad(-35), deg_to_rad(28))
+	var viewport_width := get_viewport().get_visible_rect().size.x
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			# A camera gesture must begin on the right half of the screen.
+			# The joystick finger on the left can never take control of the camera.
+			if not is_driving and event.position.x >= viewport_width * 0.48:
+				camera_touch_id = event.index
+		elif event.index == camera_touch_id:
+			camera_touch_id = -1
+	elif event is InputEventScreenDrag and event.index == camera_touch_id:
+		_apply_camera_drag(event.relative)
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		var drag := event.relative.limit_length(45.0)
-		camera_pivot.rotation.y -= drag.x * camera_sensitivity * 0.55
-		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - drag.y * camera_sensitivity * 0.55, deg_to_rad(-35), deg_to_rad(28))
+		_apply_camera_drag(event.relative)
+
+func _apply_camera_drag(relative_motion: Vector2) -> void:
+	# Clamp each event and use a conservative sensitivity to prevent runaway spins.
+	var drag := relative_motion.limit_length(18.0)
+	camera_pivot.rotation.y = wrapf(camera_pivot.rotation.y - drag.x * camera_sensitivity, -PI, PI)
+	camera_pivot.rotation.x = clampf(
+		camera_pivot.rotation.x - drag.y * camera_sensitivity,
+		deg_to_rad(-35.0),
+		deg_to_rad(28.0)
+	)
 
 func _physics_process(delta: float) -> void:
 	if is_driving:
