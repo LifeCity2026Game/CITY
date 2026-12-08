@@ -141,8 +141,8 @@ func _build_world() -> void:
 		_add_box(self, "Road Marking", Vector3(i, 0.06, 0), Vector3(4.5, 0.025, 0.18), Color(0.92, 0.88, 0.62), false)
 
 	var colors := [Color(0.55, 0.61, 0.68), Color(0.68, 0.58, 0.48), Color(0.46, 0.57, 0.65), Color(0.64, 0.67, 0.58)]
-	for x in range(-4, 5):
-		for z in range(-4, 5):
+	for x in range(-3, 4):
+		for z in range(-3, 4):
 			if (abs(x) <= 2 and abs(z) <= 2) or (x <= -2 and x >= -3 and z >= 2 and z <= 3):
 				continue
 			var px := float(x) * 24.0
@@ -156,7 +156,7 @@ func _build_world() -> void:
 			building.add_to_group("city_buildings")
 			building.set_meta("map_label", "ساختمان مسکونی")
 			add_child(building)
-			_build_interior_building(building, width, height, 11.0, color)
+			_build_residential_shell(building, width, height, 11.0, color)
 			var building_label := Label3D.new()
 			building_label.text = "ساختمان مسکونی"
 			building_label.position = Vector3(0, height * 0.5 + 1.1, 0)
@@ -174,6 +174,47 @@ func _build_world() -> void:
 	_add_service("بیمارستان", Vector3(-54, 4, 0), Color(0.72, 0.78, 0.82))
 	_add_service("شهرداری", Vector3(54, 4, 0), Color(0.58, 0.54, 0.36))
 	_add_service("وزارت کار", Vector3(-54, 4, -28), Color(0.42, 0.56, 0.48))
+
+func _build_residential_shell(building: StaticBody3D, width: float, height: float, depth: float, color: Color) -> void:
+	# Lightweight residential geometry keeps Android startup responsive.
+	var shell := MeshInstance3D.new()
+	shell.name = "ResidentialShell"
+	var shell_mesh := BoxMesh.new()
+	shell_mesh.size = Vector3(width, height, depth)
+	shell.mesh = shell_mesh
+	shell.material_override = _material(color, 0.08, 0.82)
+	building.add_child(shell)
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(width, height, depth)
+	collision.shape = shape
+	building.add_child(collision)
+
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.16, 0.38, 0.52, 0.82)
+	glass.metallic = 0.18
+	glass.roughness = 0.24
+	for floor_index in range(maxi(1, int(floor(height / 3.2)))):
+		var y := -height * 0.5 + 1.8 + float(floor_index) * 3.2
+		for side in [-1.0, 1.0]:
+			var window := MeshInstance3D.new()
+			window.name = "Window_%d_%s" % [floor_index, "L" if side < 0.0 else "R"]
+			var window_mesh := BoxMesh.new()
+			window_mesh.size = Vector3(width * 0.24, 1.05, 0.055)
+			window.mesh = window_mesh
+			window.material_override = glass
+			window.position = Vector3(side * width * 0.25, y, depth * 0.5 + 0.035)
+			building.add_child(window)
+
+	var roof_trim := MeshInstance3D.new()
+	roof_trim.name = "RoofTrim"
+	var trim_mesh := BoxMesh.new()
+	trim_mesh.size = Vector3(width + 0.35, 0.22, depth + 0.35)
+	roof_trim.mesh = trim_mesh
+	roof_trim.material_override = _material(color.darkened(0.28), 0.12, 0.65)
+	roof_trim.position.y = height * 0.5 + 0.1
+	building.add_child(roof_trim)
 
 func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
 	var service := StaticBody3D.new()
