@@ -19,10 +19,18 @@ func _ready() -> void:
 	camera_pivot.position = Vector3(0, 1.55, 0)
 	add_child(camera_pivot)
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 1.0, 6.5)
-	camera.current = true
+	camera.position = Vector3(0, 4.0, 10.5)
 	camera_pivot.add_child(camera)
-	camera_pivot.rotation.x = deg_to_rad(-8.0)
+	camera.near = 0.05
+	camera.far = 600.0
+	camera.current = true
+	camera_pivot.rotation.x = deg_to_rad(-15.0)
+	call_deferred("_activate_game_camera")
+
+func _activate_game_camera() -> void:
+	if is_instance_valid(camera):
+		camera.make_current()
+		camera.force_update_transform()
 
 func _mat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
