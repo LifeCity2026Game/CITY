@@ -81,6 +81,27 @@ func _run_checks() -> void:
 	if not industry.buy_shares("clothing","management",1,"PLAYER-001","1234"):
 		_fail("Management share purchase failed")
 		return
+	if not industry.buy_factory("clothing","PLAYER-001","1234"):
+		_fail("Factory purchase did not complete")
+		return
+	var factory_deed_id := String(industry.get_factory_report("clothing").get("ownership_deed_id",""))
+	if factory_deed_id.is_empty():
+		_fail("Factory ownership deed was not issued")
+		return
+	registry.update_citizen_field("NPC-001","job","کارگر کارخانه")
+	if not industry.assign_factory_employee("clothing","NPC-001","PLAYER-001"):
+		_fail("Factory employee assignment failed")
+		return
+	if not industry.get_factory_report("clothing").get("employees",[]).has("NPC-001"):
+		_fail("Factory employee was not added to the roster")
+		return
+	var factory_offer: String = ownership.propose_transfer(factory_deed_id,"PLAYER-001","NPC-001")
+	if factory_offer.is_empty() or not ownership.accept_transfer(factory_offer,"NPC-001"):
+		_fail("Factory ownership certificate transfer failed")
+		return
+	if String(industry.get_factory_report("clothing").get("owner","")) != "NPC-001":
+		_fail("Factory owner did not follow its ownership deed")
+		return
 	if not industry.buy_raw_materials("clothing",5,"PLAYER-001","1234"):
 		_fail("Factory raw material purchase failed")
 		return
@@ -249,6 +270,17 @@ func _run_checks() -> void:
 	if not returned or economy.issue_check(test_account,1000,"1234",1,"چک جدید") != "":
 		_fail("Returned cheque did not block new cheque issuance")
 		return
+	registry.register_citizen("TEST-CITIZEN","TEST-CITIZEN","NPC","شهروند",test_account)
+	registry._show_details("TEST-CITIZEN")
+	if not registry._details.text.contains(bad_check) or not registry._details.text.contains("برگشتی"):
+		_fail("Ministry citizen record did not show cheque status and usage")
+		return
+	if not economy.grant_check_exception(test_account,"PLAYER-001","آزمون مجوز بانک مرکزی"):
+		_fail("Central bank cheque exception could not be granted")
+		return
+	if economy.issue_check(test_account,1000,"1234",1,"چک پس از استثنا").is_empty():
+		_fail("Granted cheque exception did not allow one new cheque")
+		return
 	var bail_deed: String = ownership.register_deed("home",test_account,{"name":"وثیقه آزمایشی","price":100000})
 	if not economy.post_bail_bond(test_account,bail_deed):
 		_fail("Property deed bail bond failed")
@@ -308,7 +340,27 @@ func _run_checks() -> void:
 	if String(registry.get_profile("PLAYER-001").get("marital_status","")) != "متأهل" or String(registry.get_profile("NPC-001").get("marital_status","")) != "متأهل":
 		_fail("Marriage did not update both citizen records")
 		return
+	services._event_picker.select(0)
+	services._amount.text = "1"
+	services._target.text = "NPC-001"
+	services._book_hall_event()
+	if services._events.is_empty():
+		_fail("Wedding hall booking was not recorded")
+		return
+	economy.advance_game_day()
+	await process_frame
+	if String(services._events[services._events.size()-1].get("status","")) != "در حال برگزاری":
+		_fail("Wedding hall event did not start on its booked day")
+		return
+	economy.advance_game_day()
+	await process_frame
+	if String(services._events[services._events.size()-1].get("status","")) != "پایان‌یافته":
+		_fail("Wedding hall event did not finish")
+		return
 
+	if game.get_node_or_null("CreatorPanel") == null:
+		_fail("Creator-only control panel did not initialize")
+		return
 	if game.get_node_or_null("MultiplayerRoom") == null:
 		_fail("Same-Wi-Fi multiplayer room system did not initialize")
 		return
