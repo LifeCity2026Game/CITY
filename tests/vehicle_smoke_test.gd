@@ -23,7 +23,7 @@ func _run() -> void:
 	if vehicle_list.size() != 9:
 		_fail("Expected nine showroom vehicles, found %d" % vehicle_list.size())
 		return
-	var car: Node3D = vehicle_list[0]
+	var car: LifeCityVehicleSystems = vehicle_list[0] as LifeCityVehicleSystems
 	if not car.has_method("set_driver_mode") or not car.has_method("set_steering"):
 		_fail("Vehicle interaction controller is not attached")
 		return
@@ -58,13 +58,13 @@ func _run() -> void:
 		return
 	car.set_throttle(false)
 	car.set_driver_mode(false)
-	var player := game.get_node_or_null("Player")
+	var player := game.get_node_or_null("Player") as CharacterBody3D
 	player.global_position = car.global_position + Vector3(0, 0, 3)
 	game.call("_toggle_vehicle_entry")
 	if game.get("current_vehicle") != car or not bool(player.get("is_driving")):
 		_fail("Player could not board a nearby vehicle")
 		return
-	player.toggle_vehicle_camera()
+	player.call("toggle_vehicle_camera")
 	if not bool(player.get("vehicle_first_person")):
 		_fail("First-person driving camera did not activate")
 		return
