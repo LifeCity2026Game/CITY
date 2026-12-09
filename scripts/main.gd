@@ -134,25 +134,49 @@ func _build_world() -> void:
 	add_child(sun)
 
 	_add_box(self, "City Ground", Vector3(0, -0.3, 0), Vector3(230, 0.5, 230), Color(0.22, 0.34, 0.25))
-	_add_box(self, "Main Road", Vector3(0, 0.0, 0), Vector3(18, 0.08, 230), Color(0.075, 0.085, 0.1), false)
-	_add_box(self, "Cross Road", Vector3(0, 0.01, 0), Vector3(230, 0.08, 18), Color(0.075, 0.085, 0.1), false)
-	for i in range(-96, 97, 12):
-		_add_box(self, "Road Marking", Vector3(0, 0.06, i), Vector3(0.18, 0.025, 4.5), Color(0.92, 0.88, 0.62), false)
-		_add_box(self, "Road Marking", Vector3(i, 0.06, 0), Vector3(4.5, 0.025, 0.18), Color(0.92, 0.88, 0.62), false)
+	# A proper street grid: roads every 42 metres, with sidewalks and marked crossings.
+	var road_lines := [-84.0, -42.0, 0.0, 42.0, 84.0]
+	for road_coord in road_lines:
+		_add_box(self, "Road_V_%d" % int(road_coord), Vector3(road_coord, 0.0, 0.0), Vector3(12.0, 0.08, 230.0), Color(0.075, 0.085, 0.1), false)
+		_add_box(self, "Road_H_%d" % int(road_coord), Vector3(0.0, 0.01, road_coord), Vector3(230.0, 0.08, 12.0), Color(0.075, 0.085, 0.1), false)
+		for side in [-1.0, 1.0]:
+			_add_box(self, "Sidewalk_V_%d_%d" % [int(road_coord), int(side)], Vector3(road_coord + side * 8.0, 0.055, 0.0), Vector3(3.0, 0.12, 230.0), Color(0.48, 0.49, 0.46), false)
+			_add_box(self, "Sidewalk_H_%d_%d" % [int(road_coord), int(side)], Vector3(0.0, 0.06, road_coord + side * 8.0), Vector3(230.0, 0.12, 3.0), Color(0.48, 0.49, 0.46), false)
+	# Dashed lane markings keep the road grid readable from the driving camera.
+	for road_coord in road_lines:
+		for mark in range(-108, 109, 12):
+			_add_box(self, "Lane_V_%d_%d" % [int(road_coord), mark], Vector3(road_coord, 0.075, float(mark)), Vector3(0.16, 0.025, 4.0), Color(0.92, 0.88, 0.62), false)
+			_add_box(self, "Lane_H_%d_%d" % [int(road_coord), mark], Vector3(float(mark), 0.075, road_coord), Vector3(4.0, 0.025, 0.16), Color(0.92, 0.88, 0.62), false)
 
+	var lot_centres := [-63.0, -21.0, 21.0, 63.0]
+	var service_lots := {
+		Vector2i(-21, 21): ["BANK CENTRAL", Color(0.72, 0.61, 0.25)],
+		Vector2i(21, 21): ["CITY BANK", Color(0.2, 0.48, 0.76)],
+		Vector2i(63, 21): ["CAR DEALERSHIP", Color(0.2, 0.62, 0.48)],
+		Vector2i(63, -21): ["GOVERNMENT", Color(0.36, 0.4, 0.52)],
+		Vector2i(21, -21): ["ستاد ارتش", Color(0.28, 0.38, 0.32)],
+		Vector2i(-21, -21): ["وزارت اطلاعات", Color(0.28, 0.32, 0.46)],
+		Vector2i(-63, 21): ["بیمارستان", Color(0.72, 0.78, 0.82)],
+		Vector2i(-63, -21): ["شهرداری", Color(0.58, 0.54, 0.36)],
+		Vector2i(-63, 63): ["وزارت کار", Color(0.42, 0.56, 0.48)]
+	}
 	var colors := [Color(0.55, 0.61, 0.68), Color(0.68, 0.58, 0.48), Color(0.46, 0.57, 0.65), Color(0.64, 0.67, 0.58)]
-	for x in range(-3, 4):
-		for z in range(-3, 4):
-			if (abs(x) <= 2 and abs(z) <= 2) or (x <= -2 and x >= -3 and z >= 2 and z <= 3):
+	for x in lot_centres:
+		for z in lot_centres:
+			var lot_key := Vector2i(int(x), int(z))
+			# Every building occupies a lot between streets; none is placed on the road surface.
+			_add_box(self, "Paved_Lot_%d_%d" % [int(x), int(z)], Vector3(x, 0.035, z), Vector3(30.0, 0.08, 30.0), Color(0.34, 0.36, 0.34), false)
+			_add_box(self, "Building_Walkway_%d_%d" % [int(x), int(z)], Vector3(x, 0.09, z + 8.0), Vector3(2.6, 0.12, 11.0), Color(0.58, 0.57, 0.52), false)
+			if service_lots.has(lot_key):
+				var service_data: Array = service_lots[lot_key]
+				_add_service(String(service_data[0]), Vector3(x, 4.0, z), service_data[1])
 				continue
-			var px := float(x) * 24.0
-			var pz := float(z) * 24.0
-			var height := float(9 + ((abs(x * 7 + z * 11) * 13) % 20))
-			var width := 10.0 + float((abs(x + z) % 3) * 1.5)
-			var color: Color = colors[abs(x * 3 + z * 5) % colors.size()]
+			var height := float(9 + ((abs(int(x) * 7 + int(z) * 11) * 13) % 20))
+			var width := 10.0 + float((abs(int(x + z)) % 3) * 1.5)
+			var color: Color = colors[abs(int(x) * 3 + int(z) * 5) % colors.size()]
 			var building := StaticBody3D.new()
-			building.name = "Building_%d_%d" % [x, z]
-			building.position = Vector3(px, height / 2.0, pz)
+			building.name = "Building_%d_%d" % [int(x), int(z)]
+			building.position = Vector3(x, height / 2.0, z)
 			building.add_to_group("city_buildings")
 			building.set_meta("map_label", "ساختمان مسکونی")
 			add_child(building)
@@ -164,16 +188,6 @@ func _build_world() -> void:
 			building_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			building_label.modulate = Color(1.0, 0.94, 0.72)
 			building.add_child(building_label)
-
-	_add_service("BANK CENTRAL", Vector3(-29, 4, 28), Color(0.72, 0.61, 0.25))
-	_add_service("CITY BANK", Vector3(29, 4, 28), Color(0.2, 0.48, 0.76))
-	_add_service("CAR DEALERSHIP", Vector3(30, 4, 52), Color(0.2, 0.62, 0.48))
-	_add_service("GOVERNMENT", Vector3(30, 4, -52), Color(0.36, 0.4, 0.52))
-	_add_service("ستاد ارتش", Vector3(30, 4, -28), Color(0.28, 0.38, 0.32))
-	_add_service("وزارت اطلاعات", Vector3(-30, 4, -28), Color(0.28, 0.32, 0.46))
-	_add_service("بیمارستان", Vector3(-54, 4, 0), Color(0.72, 0.78, 0.82))
-	_add_service("شهرداری", Vector3(54, 4, 0), Color(0.58, 0.54, 0.36))
-	_add_service("وزارت کار", Vector3(-54, 4, -28), Color(0.42, 0.56, 0.48))
 
 func _build_residential_shell(building: StaticBody3D, width: float, height: float, depth: float, color: Color) -> void:
 	# Lightweight residential geometry keeps Android startup responsive.
