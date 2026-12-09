@@ -165,7 +165,7 @@ func _show_details(citizen_id: String) -> void:
 		for row in statement:
 			rows.append("روز %s | %s | %s | %s" % [str(row.get("day", "?")), String(row.get("type", "")), str(row.get("amount", 0)), String(row.get("details", ""))])
 		transactions_text = "\n".join(rows) if not rows.is_empty() else "تراکنشی ثبت نشده"
-	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nحساب بانکی: %s\nموجودی: %s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nگردش حساب:\n%s" % [
+	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nحساب بانکی: %s\nموجودی: %s\nنقش‌ها: %s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nگردش حساب:\n%s" % [
 		citizen_id, String(p.get("name", "")), String(p.get("kind", "")), String(p.get("job", "")),
 		String(p.get("marital_status", "ثبت‌نشده")), account_id if not account_id.is_empty() else "ندارد",
 		balance_text, str(p.get("roles", [])), str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), transactions_text
