@@ -312,6 +312,30 @@ static func _build_interior(root: Node3D, length: float, width: float, kind: Str
 	steering.rotation.x = PI * 0.5
 	root.add_child(steering)
 	_add_box(root, "SteeringColumn", steering.position + Vector3(0, -0.09, 0.07), Vector3(0.07, 0.15, 0.13), trim.albedo_color, 0.0, 0.65)
+	for side in [-1.0, 1.0]:
+		var arm_root := Node3D.new()
+		arm_root.name = "DriverArmLeft" if side < 0.0 else "DriverArmRight"
+		arm_root.position = Vector3(side * width * 0.18, 1.10, -length * 0.17)
+		root.add_child(arm_root)
+		var arm := MeshInstance3D.new()
+		arm.name = "Sleeve"
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.035
+		arm_mesh.height = 0.36
+		arm.mesh = arm_mesh
+		arm.material_override = trim
+		arm.position = Vector3(-side * 0.055, -0.045, -0.015)
+		arm.rotation.z = side * deg_to_rad(38.0)
+		arm_root.add_child(arm)
+		var hand := MeshInstance3D.new()
+		hand.name = "Hand"
+		var hand_mesh := SphereMesh.new()
+		hand_mesh.radius = 0.052
+		hand_mesh.height = 0.10
+		hand.mesh = hand_mesh
+		hand.material_override = _material(Color(0.73, 0.53, 0.39), 0.0, 0.82)
+		hand.position = Vector3(-side * 0.11, 0.055, -0.035)
+		arm_root.add_child(hand)
 	_add_box(root, "GearSelector", Vector3(width * 0.10, 1.08, -0.02), Vector3(0.07, 0.16, 0.08), chrome.albedo_color, 0.0, 0.35)
 	if kind in ["suv", "crossover"]:
 		_add_box(root, "ThirdRowSeat", Vector3(0, 1.02, length * 0.28), Vector3(width * 0.46, 0.14, 0.30), trim.albedo_color, 0.0, 0.8)
