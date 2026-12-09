@@ -141,7 +141,7 @@ func _run_checks() -> void:
 		_fail("Shop stock was not reduced after sale")
 		return
 
-	var share_deeds := ownership.get_deeds_for_owner("PLAYER-001")
+	var share_deeds: Array = ownership.get_deeds_for_owner("PLAYER-001")
 	var share_deed_id := ""
 	for deed in share_deeds:
 		if String(deed.get("kind","")) == "share" and not bool(deed.get("void",false)):
@@ -150,7 +150,7 @@ func _run_checks() -> void:
 	if share_deed_id.is_empty():
 		_fail("Share purchase did not create an ownership certificate")
 		return
-	var share_offer := ownership.propose_transfer(share_deed_id,"PLAYER-001","NPC-001")
+	var share_offer: String = ownership.propose_transfer(share_deed_id,"PLAYER-001","NPC-001")
 	if share_offer.is_empty() or not ownership.accept_transfer(share_offer,"NPC-001"):
 		_fail("Two-party share certificate transfer failed")
 		return
@@ -210,7 +210,7 @@ func _run_checks() -> void:
 	services._payment_mode.select(1)
 	services._check_code.text = property_check
 	services._catalog.select(0)
-	var property_count_before := services._properties.size()
+	var property_count_before: int = services._properties.size()
 	services._buy_property()
 	if services._properties.size() != property_count_before + 1:
 		_fail("Property purchase with cheque did not complete")
@@ -288,7 +288,7 @@ func _run_checks() -> void:
 	services._target.text = "PLAYER-001"
 	services._apply_job()
 	services._approve_job()
-	if String(registry.get_profile("PLAYER-001").get("job","")) != String(services.JOBS[0]):
+	if String(registry.get_profile("PLAYER-001").get("job","")) != "کارگر کارخانه":
 		_fail("Job application approval did not update citizen employment")
 		return
 
