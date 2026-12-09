@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## Grid constants mirror city.gd - if the city layout changes, change these too.
 
-const TrafficCar := preload("res://scripts/traffic_car.gd")
+const TrafficCar := preload("res://scripts/opencity_traffic_car.gd")
 
 const BLOCK_SIZE := 46.0
 const GRID := 7
