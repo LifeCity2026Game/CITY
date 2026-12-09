@@ -56,7 +56,7 @@ jobs:
         run: |
           godot --headless --path . --quit-after 5
 
-      - name: Test mobile camera and vehicle touch panels
+      - name: Test city buildings, economy, industry and roles
         run: |
           godot --headless --path . --script res://tests/mobile_controls_smoke_test.gd
 
