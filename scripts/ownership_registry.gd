@@ -51,6 +51,35 @@ func get_all_deeds() -> Array[Dictionary]:
 		result.append(_deeds[deed_id].duplicate(true))
 	return result
 
+func update_deed_description(deed_id: String, owner_id: String, description: Dictionary, action: String) -> bool:
+	if not _deeds.has(deed_id) or action.strip_edges().is_empty():
+		return false
+	var deed: Dictionary = _deeds[deed_id]
+	if String(deed.get("owner", "")) != owner_id or bool(deed.get("locked", false)):
+		return false
+	deed["description"] = description.duplicate(true)
+	var history: Array = deed.get("history", [])
+	history.append({"day": _current_day(), "action": action, "actor": owner_id})
+	deed["history"] = history
+	_deeds[deed_id] = deed
+	_save_state()
+	return true
+
+func void_deed(deed_id: String, owner_id: String, reason: String) -> bool:
+	if not _deeds.has(deed_id) or reason.strip_edges().is_empty():
+		return false
+	var deed: Dictionary = _deeds[deed_id]
+	if String(deed.get("owner", "")) != owner_id or bool(deed.get("locked", false)):
+		return false
+	deed["void"] = true
+	deed["void_reason"] = reason
+	var history: Array = deed.get("history", [])
+	history.append({"day": _current_day(), "action": "ابطال سند", "actor": owner_id, "reason": reason})
+	deed["history"] = history
+	_deeds[deed_id] = deed
+	_save_state()
+	return true
+
 func set_deed_locked(deed_id: String, locked: bool, actor_id: String, reason: String) -> bool:
 	if not _deeds.has(deed_id) or actor_id.strip_edges().is_empty() or reason.strip_edges().is_empty():
 		return false
