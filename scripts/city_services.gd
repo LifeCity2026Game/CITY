@@ -261,6 +261,7 @@ func _build_ui() -> void:
 	_payment_mode = OptionButton.new()
 	_payment_mode.add_item("پرداخت نقدی")
 	_payment_mode.add_item("پرداخت با چک")
+	_payment_mode.select(0)
 	root.add_child(_payment_mode)
 	_check_code = LineEdit.new()
 	_check_code.placeholder_text = "کد چک بانکی (برای پرداخت چکی)"
@@ -546,9 +547,9 @@ func _buy_shop_item() -> void:
 		return
 	if industry != null:
 		industry.consume_shop_stock(String(item.name), String(item.category), _owner_id, int(item.price))
+	var furnishing_address := ""
 	if String(item.category) == "لوازم خانگی":
 		var property_index := _selected_owned_property_index()
-		var furnishing_address := ""
 		if property_index < 0:
 			_set_status("خرید انجام شد، اما برای ثبت وسیله در خانه باید ملک خودت را انتخاب کنی.")
 			_purchased_inventory.append({"name":String(item.name),"category":String(item.category),"day":int(_economy.game_day)})
@@ -1015,7 +1016,7 @@ func _show_orders() -> void:
 func _show_delivered_inventory() -> void:
 	var lines := ["موجودی سفارش‌های تحویل‌شده:"]
 	for item in _delivered_inventory:
-		lines.append("• " + String(item))
+		lines.append("%s | تحویل روز %s" % [String(item.get("item","")),str(item.get("day",""))])
 	if _delivered_inventory.is_empty():
 		lines.append("هنوز سفارشی تحویل نشده است.")
 	_set_status("\n".join(lines))
