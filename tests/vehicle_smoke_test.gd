@@ -76,7 +76,11 @@ func _run() -> void:
 		_fail("Brake did not reduce vehicle speed")
 		return
 	car.set_brake(false)
-	car.set_gear(-1)
+	car.toggle_clutch()
+	if not car.set_gear(-1):
+		_fail("Manual gearbox refused reverse selection with clutch engaged")
+		return
+	car.toggle_clutch()
 	car.set_throttle(true)
 	await create_timer(0.5).timeout
 	if float(car.get("_vehicle_speed")) >= 0.0:
@@ -84,6 +88,14 @@ func _run() -> void:
 		return
 	car.set_throttle(false)
 	car.set_driver_mode(false)
+	car.apply_damage(25.0)
+	if float(car.get("vehicle_health")) >= 100.0:
+		_fail("Vehicle damage system did not reduce health")
+		return
+	car.repair_vehicle()
+	if int(car.get("vehicle_health")) != 100:
+		_fail("Vehicle repair did not restore full health")
+		return
 	var player := game.get_node_or_null("Player") as CharacterBody3D
 	player.global_position = car.global_position + Vector3(0, 0, 3)
 	game.call("_toggle_vehicle_entry")
