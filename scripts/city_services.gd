@@ -261,7 +261,7 @@ func _show_properties() -> void:
 	var lines := ["املاک ثبت‌شده:"]
 	for p in _properties:
 		if String(p.get("owner","")) == _owner_id:
-			lines.append("%s | %s | سند %s | %s" % [String(p.get("name","")),String(p.get("address","")),String(p.get("certificate_id","ثبت‌نشده")),"مبله" if p.get("furnished",false) else "خالی"])
+			lines.append("%s | %s | سند %s | %s | تاریخچه: %s" % [String(p.get("name","")),String(p.get("address","")),String(p.get("certificate_id","ثبت‌نشده")),"مبله" if p.get("furnished",false) else "خالی",str(p.get("history",[]))])
 	_set_status("\n".join(lines))
 
 func _refresh_property_picker() -> void:
