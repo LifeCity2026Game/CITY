@@ -430,11 +430,10 @@ func _buy_sim() -> void:
 	if _sim_active:
 		_set_status("برای این شهروند سیم‌کارت فعال ثبت شده است.")
 		return
-	var item: Dictionary = SHOP_CATALOG[5]
-	if _purchase(int(item.price), "سیم‌کارت"):
+	if _purchase(500, "سیم‌کارت معمولی"):
 		_sim_active = true
 		_save_state()
-		_set_status("سیم‌کارت فعال شد. اکنون می‌توانی بسته اینترنت بخری.")
+		_set_status("سیم‌کارت معمولی با قیمت ۵۰۰ سکه فعال شد. اکنون می‌توانی بسته اینترنت بخری.")
 	else:
 		_set_status("خرید سیم‌کارت ناموفق؛ رمز یا موجودی را بررسی کن.")
 
@@ -442,13 +441,21 @@ func _buy_data() -> void:
 	if not _sim_active:
 		_set_status("ابتدا سیم‌کارت تهیه کن.")
 		return
-	var days := maxi(1, int(_amount.text) if _amount.text.is_valid_int() else 1)
-	if not _purchase(days * 500, "بسته اینترنت %d روزه" % days):
+	var days := int(_amount.text) if _amount.text.is_valid_int() else 1
+	var package_price := 0
+	match days:
+		1: package_price = 100
+		7: package_price = 500
+		30: package_price = 1500
+		_:
+			_set_status("مدت بسته باید ۱، ۷ یا ۳۰ روز باشد.")
+			return
+	if not _purchase(package_price, "بسته اینترنت %d روزه" % days):
 		_set_status("خرید بسته ناموفق است.")
 		return
 	_data_days += days
 	_save_state()
-	_set_status("بسته اینترنت خریداری شد. اعتبار باقی‌مانده: %d روز بازی." % _data_days)
+	_set_status("بسته اینترنت %d روزه خریداری شد. اعتبار باقی‌مانده: %d روز بازی." % [days,_data_days])
 
 func _register_marriage() -> void:
 	var partner := _target.text.strip_edges()
@@ -541,6 +548,9 @@ func _request_transfer() -> void:
 	_set_status("سند %s به %s منتقل شد. تاریخچه انتقال در سوابق مالکیت ثبت شد." % [String(property.get("certificate_id","")),target_id])
 
 func _place_order() -> void:
+	if not _sim_active or _data_days <= 0:
+		_set_status("برای فروشگاه اینترنتی، سیم‌کارت و بسته اینترنت فعال لازم است.")
+		return
 	var item: Dictionary = SHOP_CATALOG[_service.selected]
 	if not _purchase(int(item.price), "سفارش اینترنتی: " + String(item.name)):
 		_set_status("سفارش ثبت نشد؛ رمز یا موجودی را بررسی کن.")
