@@ -434,7 +434,7 @@ func _build_economy_ui() -> void:
 	_pin_input.max_length = 4
 	column.add_child(_pin_input)
 	_target_input = LineEdit.new()
-	_target_input.placeholder_text = "شناسه حساب مقصد یا نام کالا"
+	_target_input.placeholder_text = "شناسه حساب / کد چک / نام کالا"
 	column.add_child(_target_input)
 	_check_days = OptionButton.new()
 	for day_count in range(1, 11):
@@ -447,7 +447,7 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["پرداخت با چک", _ui_use_check]])
 	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
-	_add_action_row(column, [["بخشودگی حکم (سازنده)", _ui_pardon_prisoner], ["سوابق زندان", _show_prison]])
+	_add_action_row(column, [["بخشودگی حکم (سازنده)", _ui_pardon_prisoner], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	open_button.pressed.connect(func():
 		_panel.visible = not _panel.visible
 		_refresh_balance()
@@ -548,7 +548,7 @@ func _show_statement() -> void:
 func _show_checks() -> void:
 	var lines := ["وضعیت چک‌ها:"]
 	for check in get_check_list():
-		lines.append("%s | %s | %s سکه" % [check.id, check.status, _format_number(int(check.amount))])
+		lines.append("%s | %s | مبلغ %s | مانده %s | سررسید روز %s" % [String(check.id), String(check.status), _format_number(int(check.amount)), _format_number(int(check.get("remaining_amount", check.amount))), str(check.get("due_day", "?"))])
 	_set_status("\n".join(lines))
 
 func _set_status(message: String) -> void:
