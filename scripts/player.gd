@@ -12,6 +12,7 @@ var limbs: Array[Node3D] = []
 var walk_phase := 0.0
 var dragging_camera := false
 var is_driving := false
+var vehicle_first_person := false
 
 func _ready() -> void:
 	_build_humanoid()
@@ -105,6 +106,24 @@ func set_driving(value: bool) -> void:
 		body_visual.visible = not value
 	if value:
 		mobile_direction = Vector2.ZERO
+		vehicle_first_person = false
+		set_vehicle_camera(false)
+
+func toggle_vehicle_camera() -> void:
+	if not is_driving or not is_instance_valid(camera) or not is_instance_valid(camera_pivot):
+		return
+	set_vehicle_camera(not vehicle_first_person)
+
+func set_vehicle_camera(first_person: bool) -> void:
+	vehicle_first_person = first_person
+	if not is_instance_valid(camera) or not is_instance_valid(camera_pivot):
+		return
+	if first_person:
+		camera.position = Vector3(0.0, 0.06, -0.34)
+		camera_pivot.rotation = Vector3.ZERO
+	else:
+		camera.position = Vector3(0.0, 4.0, 10.5)
+		camera_pivot.rotation.x = deg_to_rad(-15.0)
 
 func set_mobile_axis(axis: String, pressed: bool) -> void:
 	match axis:
