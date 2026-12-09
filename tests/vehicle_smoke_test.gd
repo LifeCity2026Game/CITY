@@ -30,6 +30,9 @@ func _run() -> void:
 	if car.get("steering_wheel") == null or car.get("wheel_nodes").is_empty():
 		_fail("Cockpit steering wheel or wheel pivots are missing")
 		return
+	if car.get("_steering_control") == null:
+		_fail("Touch steering wheel UI was not created")
+		return
 	car.set_driver_mode(true)
 	car.toggle_engine()
 	car.set_gear(1)
