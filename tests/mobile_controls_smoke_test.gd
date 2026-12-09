@@ -290,7 +290,7 @@ func _run_checks() -> void:
 	if economy.issue_check(test_account,1000,"1234",1,"چک پس از استثنا").is_empty():
 		_fail("Granted cheque exception did not allow one new cheque")
 		return
-	var bail_deed: String = ownership.register_deed("home",test_account,{"name":"وثیقه آزمایشی","price":100000})
+	var bail_deed: String = ownership.register_deed("home","TEST-CITIZEN",{"name":"وثیقه آزمایشی","price":100000})
 	if not economy.post_bail_bond(test_account,bail_deed):
 		_fail("Property deed bail bond failed")
 		return
