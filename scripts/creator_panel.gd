@@ -36,14 +36,14 @@ func _build_ui() -> void:
 	_open_button = Button.new()
 	_open_button.text = "پنل سازنده"
 	_open_button.custom_minimum_size = Vector2(150, 48)
-	_open_button.anchor_left = 1.0
+	_open_button.anchor_left = 0.0
 	_open_button.anchor_top = 0.0
-	_open_button.anchor_right = 1.0
+	_open_button.anchor_right = 0.0
 	_open_button.anchor_bottom = 0.0
-	_open_button.offset_left = -166
-	_open_button.offset_top = 16
-	_open_button.offset_right = -16
-	_open_button.offset_bottom = 64
+	_open_button.offset_left = 200
+	_open_button.offset_top = 18
+	_open_button.offset_right = 350
+	_open_button.offset_bottom = 66
 	_open_button.visible = _is_creator()
 	_open_button.pressed.connect(_open_panel)
 	layer.add_child(_open_button)
