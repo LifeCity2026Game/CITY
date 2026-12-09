@@ -94,6 +94,8 @@ var _marriage_records: Array = []
 var _property_transfers: Array = []
 var _orders: Array = []
 var _maintenance_requests: Array = []
+var _events: Array = []
+var _event_picker: OptionButton
 var _check_purchases: Array = []
 var _payment_mode: OptionButton
 var _check_code: LineEdit
@@ -139,6 +141,14 @@ func _process(delta: float) -> void:
 		_last_payroll_day += 1
 		_pay_daily_wages(_last_payroll_day)
 	var changed := false
+	for event_index in range(_events.size()):
+		var event: Dictionary = _events[event_index]
+		if String(event.get("status","")) == "رزرو شده" and int(event.get("event_day",0)) <= int(_economy.game_day):
+			event["status"] = "در حال برگزاری"
+			_events[event_index] = event
+		elif String(event.get("status","")) == "در حال برگزاری" and int(event.get("event_day",0)) < int(_economy.game_day):
+			event["status"] = "پایان‌یافته"
+			_events[event_index] = event
 	for i in range(_orders.size()):
 		var order: Dictionary = _orders[i]
 		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
@@ -171,6 +181,7 @@ func _load_state() -> void:
 		_property_transfers = cfg.get_value("city", "property_transfers", [])
 		_orders = cfg.get_value("city", "orders", [])
 		_maintenance_requests = cfg.get_value("city", "maintenance_requests", [])
+		_events = cfg.get_value("city", "events", [])
 		_check_purchases = cfg.get_value("city", "check_purchases", [])
 		_delivered_inventory = cfg.get_value("city", "delivered_inventory", [])
 		_purchased_inventory = cfg.get_value("city", "purchased_inventory", [])
@@ -191,6 +202,7 @@ func _save_state() -> void:
 	cfg.set_value("city", "property_transfers", _property_transfers)
 	cfg.set_value("city", "orders", _orders)
 	cfg.set_value("city", "maintenance_requests", _maintenance_requests)
+	cfg.set_value("city", "events", _events)
 	cfg.set_value("city", "check_purchases", _check_purchases)
 	cfg.set_value("city", "delivered_inventory", _delivered_inventory)
 	cfg.set_value("city", "purchased_inventory", _purchased_inventory)
@@ -295,6 +307,10 @@ func _build_ui() -> void:
 	_deed_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(_deed_picker)
 	_refresh_deed_picker()
+	_event_picker = OptionButton.new()
+	_event_picker.add_item("مراسم ازدواج")
+	_event_picker.add_item("جشن تولد")
+	root.add_child(_event_picker)
 	var rows := [
 		[["خرید ملک", _buy_property],["دارایی‌های من", _show_properties]],
 		[["خرید کالا از فروشگاه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
@@ -308,6 +324,7 @@ func _build_ui() -> void:
 		[["ثبت خرابی شهری", _report_city_issue],["گزارش خرابی‌ها", _show_city_issues]],
 		[["ثبت تعمیر انجام‌شده", _resolve_city_issue],["اعزام گارد ملی (مدیریت شهری)", _dispatch_civic_guard]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
+		[["رزرو تالار عروسی/تولد", _book_hall_event],["فهرست مراسم‌ها", _show_hall_events]],
 		[["پنل نقش‌های مدیریتی", _show_roles],["انتصاب نقش به شهروند", _assign_role]],
 		[["لغو نقش انتخاب‌شده", _revoke_role],["گزارش مجوزها", _show_permissions]],
 		[["پیشنهاد انتقال سند", _request_transfer],["تأیید انتقال با کد", _accept_transfer_offer]],
@@ -446,6 +463,11 @@ func _confiscate_check_purchases(check_id: String) -> void:
 			"data":
 				var sim_number := String(metadata.get("number",""))
 				_data_packages[sim_number] = maxi(0,int(_data_packages.get(sim_number,0))-int(metadata.get("days",0)))
+			"event":
+				var event_id := String(metadata.get("event_id",""))
+				for event_index in range(_events.size()):
+					if String(_events[event_index].get("id","")) == event_id:
+						_events[event_index]["status"] = "لغوشده به علت چک برگشتی"
 		record["status"] = "مصادره‌شده"
 		_check_purchases[i] = record
 	_sync_property_profiles()
@@ -810,6 +832,38 @@ func _buy_data() -> void:
 	_save_state()
 	_refresh_sim_picker()
 	_set_status("بسته اینترنت %d روزه برای %s خریداری شد. اعتبار فعلی: %d روز." % [days,number,int(_data_packages[number])])
+
+func _book_hall_event() -> void:
+	if _registry == null or _event_picker == null:
+		return
+	var event_type := "ازدواج" if _event_picker.selected == 0 else "تولد"
+	var partner_id := _target.text.strip_edges()
+	if event_type == "ازدواج":
+		var valid_marriage := false
+		for marriage in _marriage_records:
+			if String(marriage.get("status","")) == "ثبت‌شده" and _owner_id in [String(marriage.get("person_a","")),String(marriage.get("person_b",""))] and partner_id in [String(marriage.get("person_a","")),String(marriage.get("person_b",""))]:
+				valid_marriage = true
+				break
+		if not valid_marriage or partner_id == _owner_id:
+			_set_status("برای رزرو تالار عروسی، ازدواج هر دو شهروند باید قبلاً ثبت شده باشد.")
+			return
+	var days_ahead := int(_amount.text) if _amount.text.is_valid_int() else 1
+	days_ahead = clampi(days_ahead,1,30)
+	var fee := 5000 if event_type == "ازدواج" else 2000
+	if not _checkout(fee,"رزرو تالار "+event_type):
+		_set_status("رزرو تالار ناموفق؛ مبلغ، رمز یا کد چک را بررسی کن.")
+		return
+	var event_id := "EVENT-%05d" % (_events.size()+1)
+	_events.append({"id":event_id,"type":event_type,"host":_owner_id,"partner":partner_id if event_type == "ازدواج" else "","event_day":(int(_economy.game_day) if _economy != null else 1)+days_ahead,"status":"رزرو شده","fee":fee})
+	_track_check_purchase("event",{"event_id":event_id})
+	_save_state()
+	_set_status("تالار برای %s در روز %d رزرو شد. کد مراسم: %s" % [event_type,int(_events[_events.size()-1].get("event_day",0)),event_id])
+
+func _show_hall_events() -> void:
+	var lines := ["مراسم‌های رزروشده:"]
+	for event in _events:
+		lines.append("%s | %s | میزبان %s | روز %d | %s" % [String(event.get("id","")),String(event.get("type","")),String(event.get("host","")),int(event.get("event_day",0)),String(event.get("status",""))])
+	_set_status("\n".join(lines))
 
 func _register_marriage() -> void:
 	var partner := _target.text.strip_edges()
