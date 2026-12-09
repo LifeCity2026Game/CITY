@@ -27,15 +27,15 @@ var phone_hud_button: Button
 
 const VEHICLE_PRICES := [1250000, 950000, 4800000, 3600000, 18000000, 22000000, 420000, 480000, 350000]
 const VEHICLES := [
-	{"name":"DENA PLUS","kind":"sedan","transmission":"manual","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34)},
-	{"name":"PEUGEOT 207","kind":"hatchback","transmission":"manual","length":4.0,"width":1.75,"height":1.48,"color":Color(0.72,0.12,0.10),"asset_path":"res://assets/vehicles/2010_peugeot_207_rc_s1.glb"},
-	{"name":"LAND CRUISER V8 2022","kind":"suv","transmission":"automatic","length":4.95,"width":1.98,"height":1.9,"color":Color(0.18,0.2,0.17),"asset_path":"res://assets/vehicles/toyota_landcruiser_v8_2022.glb"},
-	{"name":"LEXUS RX 350 2022","kind":"crossover","transmission":"automatic","length":4.7,"width":1.85,"height":1.72,"color":Color(0.76,0.72,0.58),"asset_path":"res://assets/vehicles/2022_lexus_rx_350.glb"},
-	{"name":"FERRARI SF90 STRADALE","kind":"sports","transmission":"automatic","length":4.5,"width":1.95,"height":1.2,"color":Color(0.82,0.035,0.025),"asset_path":"res://assets/vehicles/2020_ferrari_sf90_stradale.glb"},
-	{"name":"LAMBORGHINI AVENTADOR","kind":"supercar","transmission":"automatic","length":4.55,"width":2.0,"height":1.16,"color":Color(0.88,0.68,0.025),"asset_path":"res://assets/vehicles/lamborghini_aventador.glb"},
-	{"name":"TIBA","kind":"tiba","transmission":"manual","length":3.9,"width":1.64,"height":1.45,"color":Color(0.68,0.7,0.72)},
-	{"name":"TIBA 2","kind":"tiba2","transmission":"manual","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62)},
-	{"name":"PRIDE 131","kind":"pride","transmission":"manual","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74)}
+	{"name":"DENA PLUS","kind":"sedan","transmission":"manual","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34),"max_speed_kmh":185.0,"acceleration_mps2":4.4,"brake_mps2":9.2,"lateral_grip":6.4,"wheelbase_m":2.67,"max_reverse_kmh":28.0,"max_steering_angle_deg":33.0},
+	{"name":"PEUGEOT 207","kind":"hatchback","transmission":"manual","length":4.0,"width":1.75,"height":1.48,"color":Color(0.72,0.12,0.10),"max_speed_kmh":190.0,"acceleration_mps2":4.6,"brake_mps2":9.5,"lateral_grip":7.0,"wheelbase_m":2.54,"max_reverse_kmh":28.0,"max_steering_angle_deg":34.0,"asset_path":"res://assets/vehicles/2010_peugeot_207_rc_s1.glb"},
+	{"name":"LAND CRUISER V8 2022","kind":"suv","transmission":"automatic","length":4.95,"width":1.98,"height":1.9,"color":Color(0.18,0.2,0.17),"max_speed_kmh":175.0,"acceleration_mps2":4.0,"brake_mps2":10.0,"lateral_grip":5.2,"wheelbase_m":2.85,"max_reverse_kmh":25.0,"max_steering_angle_deg":30.0,"asset_path":"res://assets/vehicles/toyota_landcruiser_v8_2022.glb"},
+	{"name":"LEXUS RX 350 2022","kind":"crossover","transmission":"automatic","length":4.7,"width":1.85,"height":1.72,"color":Color(0.76,0.72,0.58),"max_speed_kmh":200.0,"acceleration_mps2":4.4,"brake_mps2":9.8,"lateral_grip":6.2,"wheelbase_m":2.79,"max_reverse_kmh":27.0,"max_steering_angle_deg":31.0,"asset_path":"res://assets/vehicles/2022_lexus_rx_350.glb"},
+	{"name":"FERRARI SF90 STRADALE","kind":"sports","transmission":"automatic","length":4.5,"width":1.95,"height":1.2,"color":Color(0.82,0.035,0.025),"max_speed_kmh":340.0,"acceleration_mps2":8.0,"brake_mps2":12.0,"lateral_grip":8.5,"wheelbase_m":2.65,"max_reverse_kmh":35.0,"max_steering_angle_deg":29.0,"asset_path":"res://assets/vehicles/2020_ferrari_sf90_stradale.glb"},
+	{"name":"LAMBORGHINI AVENTADOR","kind":"supercar","transmission":"automatic","length":4.55,"width":2.0,"height":1.16,"color":Color(0.88,0.68,0.025),"max_speed_kmh":350.0,"acceleration_mps2":8.4,"brake_mps2":12.5,"lateral_grip":8.8,"wheelbase_m":2.7,"max_reverse_kmh":35.0,"max_steering_angle_deg":28.0,"asset_path":"res://assets/vehicles/lamborghini_aventador.glb"},
+	{"name":"TIBA","kind":"tiba","transmission":"manual","length":3.9,"width":1.64,"height":1.45,"color":Color(0.68,0.7,0.72),"max_speed_kmh":170.0,"acceleration_mps2":3.8,"brake_mps2":8.5,"lateral_grip":6.0,"wheelbase_m":2.37,"max_reverse_kmh":27.0,"max_steering_angle_deg":34.0},
+	{"name":"TIBA 2","kind":"tiba2","transmission":"manual","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62),"max_speed_kmh":180.0,"acceleration_mps2":4.0,"brake_mps2":8.7,"lateral_grip":6.1,"wheelbase_m":2.45,"max_reverse_kmh":27.0,"max_steering_angle_deg":34.0},
+	{"name":"PRIDE 131","kind":"pride","transmission":"manual","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74),"max_speed_kmh":160.0,"acceleration_mps2":3.6,"brake_mps2":8.2,"lateral_grip":5.8,"wheelbase_m":2.34,"max_reverse_kmh":26.0,"max_steering_angle_deg":34.0}
 ]
 
 func _process(_delta: float) -> void:
@@ -619,12 +619,22 @@ func _add_npc_sphere(parent: Node3D, label: String, radius: float, pos: Vector3,
 func _build_vehicle_showroom() -> void:
 	for i in range(VEHICLES.size()):
 		var data: Dictionary = VEHICLES[i]
-		var car := Node3D.new()
+		var car := CharacterBody3D.new()
 		car.name = String(data.name).replace(" ","_")
 		car.set_meta("vehicle_price", VEHICLE_PRICES[i])
 		car.set_meta("vehicle_asset_path", String(data.get("asset_path", "")))
 		car.set_meta("can_purchase_vehicle", not String(data.get("asset_path", "")).is_empty() and ResourceLoader.exists(String(data.get("asset_path", ""))))
-		car.position = Vector3(-16.0 + float(i % 3) * 8.0, 0.0, -72.0 + float(i / 3) * 7.0)
+		car.position = Vector3(-16.0 + float(i % 3) * 8.0, 0.02, -72.0 + float(i / 3) * 7.0)
+		car.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+		car.floor_snap_length = 0.3
+		car.safe_margin = 0.04
+		var vehicle_collision := CollisionShape3D.new()
+		vehicle_collision.name = "VehicleCollision"
+		var vehicle_shape := BoxShape3D.new()
+		vehicle_shape.size = Vector3(float(data.width) * 0.88, 1.08, float(data.length) * 0.86)
+		vehicle_collision.shape = vehicle_shape
+		vehicle_collision.position.y = 0.56
+		car.add_child(vehicle_collision)
 		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
 		_setup_vehicle_interactions(car, data, true)
@@ -643,6 +653,13 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 	var width: float = data.width
 	var length: float = data.length
 	var paint: Color = data.color
+	car.set("max_speed_kmh", float(data.get("max_speed_kmh", 180.0)))
+	car.set("acceleration_mps2", float(data.get("acceleration_mps2", 4.2)))
+	car.set("brake_mps2", float(data.get("brake_mps2", 9.0)))
+	car.set("lateral_grip", float(data.get("lateral_grip", 6.5)))
+	car.set("wheelbase_m", float(data.get("wheelbase_m", 2.6)))
+	car.set("max_reverse_kmh", float(data.get("max_reverse_kmh", 28.0)))
+	car.set("max_steering_angle_deg", float(data.get("max_steering_angle_deg", 33.0)))
 	var doors := {}
 	for side in [-1.0, 1.0]:
 		var suffix := "L" if side < 0.0 else "R"
@@ -838,6 +855,22 @@ func purchase_vehicle(car: Node3D, pin: String) -> bool:
 		vehicle_label.text = "%s  |  سنددار" % car.name.replace("_", " ")
 	return true
 
+func repair_vehicle(car: Node3D, pin: String) -> bool:
+	if not is_instance_valid(car) or not car.has_method("repair_vehicle"):
+		return false
+	var health := float(car.get("vehicle_health"))
+	if health >= 100.0:
+		return false
+	var economy := get_node_or_null("EconomySystem")
+	if economy == null:
+		return false
+	var account_id := String(economy.get_active_account_id())
+	var repair_cost := maxi(1000, int(ceil((100.0 - health) * 300.0)))
+	if not economy.purchase(account_id, repair_cost, pin, "تعمیر خودرو " + car.name):
+		return false
+	car.call("repair_vehicle")
+	return true
+
 func spawn_owned_vehicle(car: Node3D) -> bool:
 	if not is_instance_valid(car) or not is_instance_valid(player) or is_instance_valid(current_vehicle):
 		return false
@@ -849,7 +882,7 @@ func spawn_owned_vehicle(car: Node3D) -> bool:
 	if deed.is_empty() or bool(deed.get("void", false)) or bool(deed.get("locked", false)) or String(deed.get("owner", "")) != "PLAYER-001":
 		return false
 	car.global_position = player.global_position + player.global_transform.basis * Vector3(0.0, 0.0, -6.0)
-	car.global_position.y = 0.08
+	car.global_position.y = 0.02
 	car.global_rotation.y = player.global_rotation.y
 	return true
 
