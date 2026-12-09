@@ -138,6 +138,9 @@ func submit_remote_state(position: Vector3, yaw: float) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if sender <= 1:
 		return
+	var marker := _get_or_create_marker(sender)
+	marker.global_position = position
+	marker.global_rotation.y = yaw
 	rpc("apply_remote_state", sender, position, yaw)
 
 @rpc("authority", "call_remote", "unreliable")
