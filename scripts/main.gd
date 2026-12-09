@@ -700,6 +700,21 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 		car.add_child(headlight)
 		headlights.append(headlight)
 	car.set("headlight_nodes", headlights)
+	var wipers: Array[Node3D] = []
+	for wiper_index in range(2):
+		var wiper := Node3D.new()
+		wiper.name = "WindshieldWiper_%d" % wiper_index
+		wiper.position = Vector3((float(wiper_index) - 0.5) * width * 0.22, 1.17, -length * 0.235)
+		car.add_child(wiper)
+		var blade := MeshInstance3D.new()
+		var blade_mesh := BoxMesh.new()
+		blade_mesh.size = Vector3(width * 0.28, 0.018, 0.025)
+		blade.mesh = blade_mesh
+		blade.material_override = _material(Color(0.025, 0.03, 0.035), 0.2, 0.5)
+		blade.position.x = width * 0.10
+		wiper.add_child(blade)
+		wipers.append(wiper)
+	car.set("wiper_nodes", wipers)
 	var steering_node := car.get_node_or_null("SteeringWheel")
 	if steering_node == null:
 		steering_node = _find_vehicle_part(car, ["steer_hr", "steeringwheel", "steering_wheel"])
