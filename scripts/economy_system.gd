@@ -17,6 +17,7 @@ var state_treasury := 0
 var prison_records: Array = []
 var online_orders: Array = []
 var loan_records: Array = []
+var _check_exceptions: Dictionary = {}
 var _day_seconds := 0.0
 var _accounts: Dictionary = {}
 var _checks: Dictionary = {}
@@ -105,6 +106,7 @@ func _save_state() -> void:
 	config.set_value("economy", "prison_records", prison_records)
 	config.set_value("economy", "online_orders", online_orders)
 	config.set_value("economy", "loan_records", loan_records)
+	config.set_value("economy", "check_exceptions", _check_exceptions)
 	config.set_value("economy", "accounts", _accounts)
 	config.set_value("economy", "checks", _checks)
 	config.set_value("economy", "ledger", _ledger)
@@ -120,6 +122,7 @@ func _load_state() -> void:
 	prison_records = config.get_value("economy", "prison_records", [])
 	online_orders = config.get_value("economy", "online_orders", [])
 	loan_records = config.get_value("economy", "loan_records", [])
+	_check_exceptions = config.get_value("economy", "check_exceptions", {})
 	_accounts = config.get_value("economy", "accounts", {})
 	_checks = config.get_value("economy", "checks", {})
 	_ledger = config.get_value("economy", "ledger", [])
@@ -280,12 +283,20 @@ func purchase(account_id: String, amount: int, pin: String, item_name: String) -
 	return true
 
 func issue_check(account_id: String, amount: int, pin: String, due_days: int, item_name: String = "") -> String:
-	for existing_check in _checks.values():
-		if String(existing_check.get("issuer","")) == account_id and String(existing_check.get("status","")) == "برگشتی":
-			return ""
 	if amount <= 0 or due_days < 1 or due_days > 10 or not _verify_pin(account_id, pin):
 		return ""
 	if int(_accounts[account_id].number) != 1:
+		return ""
+	var has_returned_check := false
+	for existing_check in _checks.values():
+		if String(existing_check.get("issuer","")) == account_id and String(existing_check.get("status","")) == "برگشتی":
+			has_returned_check = true
+			break
+	if has_returned_check:
+		var exceptions := int(_check_exceptions.get(account_id,0))
+		if exceptions <= 0:
+			return ""
+		_check_exceptions[account_id] = exceptions - 1
 		return ""
 	var check_id := "CHK-%06d" % (randi() % 1000000)
 	while _checks.has(check_id):
@@ -684,6 +695,24 @@ func get_statement(account_id: String) -> Array[Dictionary]:
 			rows.append(row)
 	return rows
 
+func grant_check_exception(account_id: String, actor_id: String, reason: String) -> bool:
+	if not _accounts.has(account_id) or not _has_central_bank_access(actor_id) or reason.strip_edges().is_empty():
+		return false
+	_check_exceptions[account_id] = int(_check_exceptions.get(account_id,0)) + 1
+	_record("مجوز استثنای صدور چک",account_id,int(_check_exceptions[account_id]),"مدیر %s | %s" % [actor_id,reason])
+	_save_state()
+	return true
+
+func get_checks_for_account(account_id: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for check_id in _checks:
+		var check: Dictionary = _checks[check_id]
+		if String(check.get("issuer","")) == account_id:
+			var copy := check.duplicate(true)
+			copy["id"] = String(check_id)
+			result.append(copy)
+	return result
+
 func get_check_list() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for check_id in _checks:
@@ -762,7 +791,7 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["برداشت حضوری بانک", _ui_withdraw_in_person], ["انتقال اینترنتی", _ui_transfer]])
 	_add_action_row(column, [["انتقال حضوری بیش از سقف", _ui_transfer_in_person], ["خرید با مالیات ۱۰٪", _ui_purchase]])
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["پرداخت با چک", _ui_use_check]])
-	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
+	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["اعطای استثنای چک", _ui_grant_check_exception]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
 	_add_action_row(column, [["درخواست وام", _ui_request_loan], ["تأیید وام (بانک)", _ui_approve_loan]])
 	_add_action_row(column, [["سوابق وام‌ها", _show_loans], ["تسویه وام", _ui_repay_loan]])
@@ -902,6 +931,10 @@ func _ui_purchase() -> void:
 func _ui_issue_check() -> void:
 	var check_id := issue_check(_active_account, _input_amount(), _pin_input.text, _check_days.selected + 1, _target_input.text)
 	_set_status("چک صادر شد: %s" % check_id if not check_id.is_empty() else "صدور چک ناموفق؛ فقط حساب شماره ۱ و مهلت ۱ تا ۱۰ روز مجاز است.")
+
+func _ui_grant_check_exception() -> void:
+	var account_id := _target_input.text.strip_edges()
+	_set_status("مجوز یک‌بار صدور چک اعطا شد." if grant_check_exception(account_id,"PLAYER-001","استثنای تأییدشده توسط بانک مرکزی") else "اعطای استثنا ناموفق؛ حساب یا مجوز بانک مرکزی معتبر نیست.")
 
 func _ui_use_check() -> void:
 	var check_id := _target_input.text.strip_edges()
