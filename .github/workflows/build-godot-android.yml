@@ -2,7 +2,7 @@ name: Build LIFE CITY Godot Android APK
 
 on:
   push:
-    branches: ["main", "godot-migration"]
+    branches: ["main", "godot-migration", "feature/opencity-kenney-base"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -37,6 +37,15 @@ jobs:
           find /tmp/godot-templates -type f \( -name "android_debug.apk" -o -name "android_release.apk" \) -exec cp {} "$TEMPLATE_DIR/" \;
           test -s "$TEMPLATE_DIR/android_debug.apk"
           test -s "$TEMPLATE_DIR/android_release.apk"
+
+
+      - name: Download Kenney CC0 city models
+        run: |
+          mkdir -p assets/kenney_city
+          for model in building-small-a building-small-b building-small-c building-small-d building-garage; do
+            curl -fsSL "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/main/models/${model}.glb" -o "assets/kenney_city/${model}.glb"
+            test -s "assets/kenney_city/${model}.glb"
+          done
 
       - name: Check Godot project
         run: |
