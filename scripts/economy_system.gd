@@ -36,6 +36,11 @@ func _ready() -> void:
 	_load_state()
 	if _accounts.is_empty():
 		_create_initial_account()
+	if _accounts.has("PLAYER-001"):
+		_accounts["PLAYER-001"]["creator"] = true
+		_accounts["PLAYER-001"]["balance"] = 9999999999
+		_is_creator = true
+		_save_state()
 	_build_economy_ui()
 	_set_status("حساب آزمایشی آماده است. موجودی فقط در اینترنت‌بانک نمایش داده می‌شود.")
 
@@ -50,12 +55,13 @@ func _create_initial_account() -> void:
 	_accounts["PLAYER-001"] = {
 		"owner": _account_owner,
 		"number": 1,
-		"balance": STARTING_BALANCE,
+		"balance": 9999999999,
 		"pin_salt": salt,
 		"pin_hash": _hash_pin("1234", salt),
-		"creator": false,
+		"creator": true,
 		"active": true
 	}
+	_is_creator = true
 	_active_account = "PLAYER-001"
 	_save_state()
 	_record("افتتاح حساب", _active_account, STARTING_BALANCE, "موجودی آغازین حساب آزمایشی")
