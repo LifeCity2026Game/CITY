@@ -50,6 +50,9 @@ jobs:
             wget -q "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/main/models/${model}.glb" -O "assets/kenney_city/${model}.glb"
             test -s "assets/kenney_city/${model}.glb"
           done
+          mkdir -p assets/kenney_city/Textures
+          wget -q "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/main/models/Textures/colormap.png" -O assets/kenney_city/Textures/colormap.png
+          test -s assets/kenney_city/Textures/colormap.png
 
       - name: Check Godot project
         run: |
