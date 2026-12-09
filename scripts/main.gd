@@ -12,6 +12,7 @@ const CITY_SERVICES_SCRIPT = preload("res://scripts/city_services.gd")
 const MOBILE_JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
 const OPENCITY_CITY_SCRIPT = preload("res://scripts/opencity_city.gd")
 const OPENCITY_TRAFFIC_SCRIPT = preload("res://scripts/opencity_traffic.gd")
+const BUILDING_INTERACTION_SCRIPT = preload("res://scripts/building_interaction.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
@@ -37,10 +38,10 @@ func _ready() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_build_opencity_world()
 	_build_player()
-	_build_vehicle_showroom()
 	_build_economy_system()
 	_build_citizen_registry()
 	_build_city_services()
+	_build_building_interaction()
 	_build_npcs()
 	_build_mobile_controls()
 	_build_army_command()
@@ -86,24 +87,33 @@ func _build_opencity_world() -> void:
 	traffic.set_script(OPENCITY_TRAFFIC_SCRIPT)
 	add_child(traffic)
 
-	# Civic district reserved in the OpenCity grid. The Army HQ has a ten-level shell; stair/elevator traversal is still pending.
+	# Central 5x5 civic and industrial district: every building named in the master spec has a physical address.
 	var civic_buildings := [
-		["بانک مرکزی", Vector3(-92, 4, -92), Color(0.72, 0.61, 0.25), 17.0, 8.0, 13.0],
-		["بانک شهر", Vector3(-46, 4, -92), Color(0.2, 0.48, 0.76), 17.0, 8.0, 13.0],
-		["نمایشگاه خودرو", Vector3(0, 4, -92), Color(0.2, 0.62, 0.48), 17.0, 8.0, 13.0],
-		["دولت", Vector3(46, 4, -92), Color(0.36, 0.4, 0.52), 17.0, 8.0, 13.0],
-		["ستاد ارتش", Vector3(-92, 17, -46), Color(0.28, 0.38, 0.32), 22.0, 34.0, 20.0],
-		["وزارت اطلاعات", Vector3(-46, 4, -46), Color(0.28, 0.32, 0.46), 17.0, 8.0, 13.0],
-		["بیمارستان", Vector3(0, 5, -46), Color(0.72, 0.78, 0.82), 19.0, 10.0, 15.0],
-		["شهرداری", Vector3(46, 4, -46), Color(0.58, 0.54, 0.36), 17.0, 8.0, 13.0],
-		["وزارت کار", Vector3(-92, 4, 0), Color(0.42, 0.56, 0.48), 17.0, 8.0, 13.0],
-		["زندان", Vector3(-46, 4, 0), Color(0.38, 0.4, 0.43), 17.0, 8.0, 13.0],
-		["مخابرات", Vector3(0, 4, 0), Color(0.2, 0.48, 0.62), 17.0, 8.0, 13.0],
-		["دفترخانه", Vector3(46, 4, 0), Color(0.52, 0.43, 0.32), 17.0, 8.0, 13.0],
-		["بنگاه املاک", Vector3(-92, 4, 46), Color(0.36, 0.56, 0.42), 17.0, 8.0, 13.0],
-		["تالار عروسی", Vector3(-46, 4, 46), Color(0.64, 0.45, 0.55), 17.0, 8.0, 13.0],
-		["کاخ ریاست‌جمهوری", Vector3(0, 6, 46), Color(0.72, 0.68, 0.52), 22.0, 12.0, 20.0],
-		["شهرک صنعتی", Vector3(46, 4.5, 46), Color(0.48, 0.5, 0.52), 22.0, 9.0, 20.0]
+		["بانک مرکزی", Vector3(-92, 4, -92), Color(0.72, 0.61, 0.25), 20.0, 8.0, 15.0],
+		["بانک شهر", Vector3(-46, 4, -92), Color(0.2, 0.48, 0.76), 18.0, 8.0, 14.0],
+		["نمایشگاه خودرو", Vector3(0, 4, -92), Color(0.2, 0.62, 0.48), 19.0, 8.0, 15.0],
+		["ساختمان دولت", Vector3(46, 4, -92), Color(0.36, 0.4, 0.52), 20.0, 10.0, 15.0],
+		["ستاد ارتش", Vector3(92, 17, -92), Color(0.28, 0.38, 0.32), 22.0, 34.0, 20.0],
+		["وزارت اطلاعات", Vector3(-92, 4, -46), Color(0.28, 0.32, 0.46), 20.0, 8.0, 15.0],
+		["بیمارستان", Vector3(-46, 5, -46), Color(0.72, 0.78, 0.82), 21.0, 10.0, 16.0],
+		["شهرداری", Vector3(0, 4, -46), Color(0.58, 0.54, 0.36), 19.0, 8.0, 15.0],
+		["وزارت کار", Vector3(46, 4, -46), Color(0.42, 0.56, 0.48), 18.0, 8.0, 14.0],
+		["زندان", Vector3(92, 4, -46), Color(0.38, 0.4, 0.43), 20.0, 8.0, 16.0],
+		["مخابرات", Vector3(-92, 4, 0), Color(0.2, 0.48, 0.62), 18.0, 8.0, 14.0],
+		["دفترخانه", Vector3(-46, 4, 0), Color(0.52, 0.43, 0.32), 17.0, 8.0, 13.0],
+		["بنگاه املاک", Vector3(0, 4, 0), Color(0.36, 0.56, 0.42), 18.0, 8.0, 14.0],
+		["تالار عروسی", Vector3(46, 4, 0), Color(0.64, 0.45, 0.55), 21.0, 9.0, 17.0],
+		["کاخ ریاست‌جمهوری", Vector3(92, 6, 0), Color(0.72, 0.68, 0.52), 24.0, 12.0, 22.0],
+		["فروشگاه اصلی شهر", Vector3(-92, 4, 46), Color(0.54, 0.48, 0.37), 20.0, 8.0, 16.0],
+		["کارخانه پوشاک", Vector3(-46, 4.5, 46), Color(0.48, 0.37, 0.58), 22.0, 9.0, 18.0],
+		["کارخانه مواد غذایی", Vector3(0, 4.5, 46), Color(0.52, 0.62, 0.36), 22.0, 9.0, 18.0],
+		["کارخانه لوازم خانگی", Vector3(46, 4.5, 46), Color(0.32, 0.55, 0.62), 22.0, 9.0, 18.0],
+		["کارخانه دیجیتال", Vector3(92, 4.5, 46), Color(0.24, 0.43, 0.66), 22.0, 9.0, 18.0],
+		["کارخانه مصالح ساختمانی", Vector3(-92, 4.5, 92), Color(0.54, 0.48, 0.39), 22.0, 9.0, 18.0],
+		["کارخانه ساخت‌وساز", Vector3(-46, 4.5, 92), Color(0.62, 0.45, 0.3), 22.0, 9.0, 18.0],
+		["کارخانه خودروسازی", Vector3(0, 4.5, 92), Color(0.3, 0.46, 0.55), 22.0, 9.0, 18.0],
+		["کارخانه صنایع دفاعی", Vector3(46, 4.5, 92), Color(0.34, 0.42, 0.36), 22.0, 9.0, 18.0],
+		["مرکز خرید و فروشگاه اینترنتی", Vector3(92, 4, 92), Color(0.56, 0.4, 0.48), 22.0, 9.0, 18.0]
 	]
 	for spec in civic_buildings:
 		_add_service(String(spec[0]), spec[1], spec[2], float(spec[3]), float(spec[4]), float(spec[5]))
@@ -128,6 +138,13 @@ func _build_city_services() -> void:
 	services.name = "CityServices"
 	services.set_script(CITY_SERVICES_SCRIPT)
 	add_child(services)
+
+func _build_building_interaction() -> void:
+	var interaction := Node.new()
+	interaction.name = "BuildingInteraction"
+	interaction.set_script(BUILDING_INTERACTION_SCRIPT)
+	interaction.set("player", player)
+	add_child(interaction)
 
 func _build_citizen_registry() -> void:
 	var registry := Node.new()
@@ -300,6 +317,10 @@ func _add_service(label_text: String, pos: Vector3, color: Color, width: float =
 	service.position = pos
 	service.add_to_group("city_buildings")
 	service.set_meta("map_label", label_text)
+	service.set_meta("building_width", width)
+	service.set_meta("building_height", height)
+	service.set_meta("building_depth", depth)
+	service.set_meta("building_floors", maxi(1, int(floor(height / 3.4))))
 	add_child(service)
 	_build_interior_building(service, width, height, depth, color)
 	var label := Label3D.new()
@@ -329,7 +350,7 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 	# Floor slabs and visible furniture on every level.
 	for level in range(floors):
 		var y := -height * 0.5 + 0.22 + float(level) * (height / float(floors))
-		_add_box(building, "Interior floor %d" % level, Vector3(0, y, 0), Vector3(width - 0.5, 0.12, depth - 0.5), floor_mat, false)
+		_add_box(building, "Interior floor %d" % level, Vector3(0, y, 0), Vector3(width - 0.5, 0.12, depth - 0.5), floor_mat, true)
 		var desk_color := _material(Color(0.32, 0.19, 0.11), 0.0, 0.72)
 		var desk_y := y + 0.48
 		_add_box(building, "Interior desk %d" % level, Vector3(-width * 0.2, desk_y, -0.15), Vector3(minf(2.2, width * 0.25), 0.12, 0.85), desk_color, false)
@@ -345,6 +366,34 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 		building.add_child(lamp)
 		if level > 0:
 			_add_box(building, "Partition %d" % level, Vector3(0, y + 1.1, -depth * 0.18), Vector3(width * 0.48, 2.2, 0.12), wall, false)
+	# Hinged entrance door with a matching collision body. The interaction controller animates this pivot.
+	var door_pivot := Node3D.new()
+	door_pivot.name = "DoorPivot"
+	door_pivot.position = Vector3(-1.05, -height * 0.5 + 1.35, depth * 0.5 - 0.12)
+	building.add_child(door_pivot)
+	var door_body := AnimatableBody3D.new()
+	door_body.name = "DoorBody"
+	door_body.position.x = 1.05
+	door_body.sync_to_physics = true
+	door_pivot.add_child(door_body)
+	var door_mesh := MeshInstance3D.new()
+	var door_box := BoxMesh.new()
+	door_box.size = Vector3(2.1, 2.7, 0.14)
+	door_mesh.mesh = door_box
+	door_mesh.material_override = _material(Color(0.24, 0.16, 0.1), 0.12, 0.5)
+	door_body.add_child(door_mesh)
+	var door_collision := CollisionShape3D.new()
+	var door_shape := BoxShape3D.new()
+	door_shape.size = Vector3(2.1, 2.7, 0.14)
+	door_collision.shape = door_shape
+	door_body.add_child(door_collision)
+	var canopy := MeshInstance3D.new()
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(4.0, 0.22, 1.4)
+	canopy.mesh = canopy_mesh
+	canopy.material_override = frame
+	canopy.position = Vector3(0, -height * 0.5 + 2.85, depth * 0.5 + 0.35)
+	building.add_child(canopy)
 	# Transparent front facade: rooms and furniture remain visible from outside.
 	var front := MeshInstance3D.new()
 	front.name = "TransparentFrontFacade"
