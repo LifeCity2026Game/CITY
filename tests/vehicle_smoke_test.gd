@@ -19,10 +19,11 @@ func _run() -> void:
 	if not game.has_method("_toggle_vehicle_entry"):
 		_fail("Vehicle entry controller is missing")
 		return
-	if game.vehicles.size() != 9:
-		_fail("Expected nine showroom vehicles, found %d" % game.vehicles.size())
+	var vehicle_list: Array = game.get("vehicles")
+	if vehicle_list.size() != 9:
+		_fail("Expected nine showroom vehicles, found %d" % vehicle_list.size())
 		return
-	var car: Node3D = game.vehicles[0]
+	var car: Node3D = vehicle_list[0]
 	if not car.has_method("set_driver_mode") or not car.has_method("set_steering"):
 		_fail("Vehicle interaction controller is not attached")
 		return
@@ -60,15 +61,15 @@ func _run() -> void:
 	var player := game.get_node_or_null("Player")
 	player.global_position = car.global_position + Vector3(0, 0, 3)
 	game.call("_toggle_vehicle_entry")
-	if game.current_vehicle != car or not player.is_driving:
+	if game.get("current_vehicle") != car or not bool(player.get("is_driving")):
 		_fail("Player could not board a nearby vehicle")
 		return
 	player.toggle_vehicle_camera()
-	if not player.vehicle_first_person:
+	if not bool(player.get("vehicle_first_person")):
 		_fail("First-person driving camera did not activate")
 		return
 	game.call("_toggle_vehicle_entry")
-	if game.current_vehicle != null or player.is_driving:
+	if game.get("current_vehicle") != null or bool(player.get("is_driving")):
 		_fail("Player could not exit the vehicle")
 		return
 	print("LIFE_CITY_VEHICLE_DRIVING_SMOKE_TEST_PASS")
