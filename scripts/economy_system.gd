@@ -148,6 +148,19 @@ func central_bank_adjust_balance(account_id: String, amount: int, reason: String
 	balance_changed.emit(account_id, int(account.balance))
 	return true
 
+func pay_salary(account_id: String, amount: int, reason: String) -> bool:
+	if not _is_creator or amount <= 0 or not _accounts.has(account_id):
+		return false
+	var account: Dictionary = _accounts[account_id]
+	if bool(account.get("creator",false)):
+		return false
+	account["balance"] = int(account.get("balance",0)) + amount
+	_accounts[account_id] = account
+	state_treasury -= amount
+	_record("حقوق روزانه",account_id,amount,reason)
+	balance_changed.emit(account_id,int(account.balance))
+	return true
+
 func open_account(owner: String, pin: String) -> String:
 	if pin.length() != 4 or not pin.is_valid_int() or pin.to_int() < 0:
 		return ""
