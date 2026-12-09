@@ -99,8 +99,13 @@ func _build_panel() -> void:
 	layer.name = "ArmyCommandUI"
 	add_child(layer)
 	var open_button := Button.new()
+	open_button.name = "OpenArmyButton"
 	open_button.text = "فرماندهی ارتش"
-	open_button.position = Vector2(18, 78)
+	open_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	open_button.offset_left = 18.0
+	open_button.offset_top = 78.0
+	open_button.offset_right = 188.0
+	open_button.offset_bottom = 122.0
 	open_button.custom_minimum_size = Vector2(170, 44)
 	layer.add_child(open_button)
 	_panel = PanelContainer.new()
