@@ -40,6 +40,8 @@ var _steering_control: Control
 var _service_panel: PanelContainer
 var _drive_panel: PanelContainer
 var _service_toggle_button: Button
+var _purchase_pin: LineEdit
+var _service_status: Label
 var _driver_active := false
 var _throttle := false
 var _brake := false
@@ -301,6 +303,23 @@ func _create_touch_panel() -> void:
 	heading.text = "کنترل خودرو"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
+	_service_status = Label.new()
+	_service_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_service_status.text = "قیمت: %s سکه" % str(get_meta("vehicle_price", 0))
+	column.add_child(_service_status)
+	if bool(get_meta("can_purchase_vehicle", false)):
+		_purchase_pin = LineEdit.new()
+		_purchase_pin.placeholder_text = "PIN بازی"
+		_purchase_pin.max_length = 8
+		column.add_child(_purchase_pin)
+		var buy_button := Button.new()
+		buy_button.text = "خرید خودرو و صدور سند"
+		buy_button.pressed.connect(_request_purchase)
+		column.add_child(buy_button)
+	var spawn_button := Button.new()
+	spawn_button.text = "احضار خودروی خریداری‌شده"
+	spawn_button.pressed.connect(_request_spawn)
+	column.add_child(spawn_button)
 	_climate_label = Label.new()
 	_climate_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_climate_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -433,3 +452,18 @@ func _add_button_row(parent: VBoxContainer, entries: Array) -> void:
 		button.custom_minimum_size = Vector2(0, 38)
 		button.pressed.connect(entry[1])
 		row.add_child(button)
+func _request_purchase() -> void:
+	var game_root := get_parent()
+	if game_root == null:
+		return
+	var success := bool(game_root.call("purchase_vehicle", self, _purchase_pin.text))
+	_service_status.text = "خرید انجام شد و سند صادر شد." if success else "خرید انجام نشد؛ PIN یا موجودی را بررسی کن."
+	if success:
+		_purchase_pin.clear()
+
+func _request_spawn() -> void:
+	var game_root := get_parent()
+	if game_root == null:
+		return
+	var success := bool(game_root.call("spawn_owned_vehicle", self))
+	_service_status.text = "خودرو احضار شد." if success else "خودرو متعلق به تو نیست یا سند آن قفل است."
