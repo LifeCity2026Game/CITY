@@ -85,5 +85,34 @@ func _run_checks() -> void:
 			_fail("Missing vehicle control: " + caption)
 			return
 
-	print("MOBILE_CONTROLS_SMOKE_TEST_PASS")
+	# Build the actual Dena Plus model and assert its dedicated visual components exist.
+	var dena_root := Node3D.new()
+	root.add_child(dena_root)
+	var model_factory := load("res://scripts/vehicle_model_factory.gd")
+	model_factory.build(dena_root, {
+		"name": "DENA PLUS",
+		"kind": "sedan",
+		"length": 4.6,
+		"width": 1.78,
+		"height": 1.48,
+		"color": Color(0.12, 0.22, 0.34)
+	})
+	for required_part in [
+		"Dena_Grille_Recess",
+		"Dena_Headlamp_Outer_-1.0",
+		"Dena_Infotainment_Screen",
+		"Dena_Steering_Hub",
+		"Dena_Instrument_Display",
+		"Dena_Accelerator_Pedal",
+		"Dena_Seat_Headrest_-0.16_-1.0",
+		"Dena_Door_Card_-1.0",
+		"Dena_Rear_Air_Vents",
+		"Wheel_Front_Left",
+		"Wheel_Rear_Right"
+	]:
+		if dena_root.find_child(required_part, true, false) == null:
+			_fail("Dena Plus model is missing required part: " + required_part)
+			return
+
+	print("MOBILE_CONTROLS_AND_DENA_MODEL_SMOKE_TEST_PASS")
 	quit(0)
