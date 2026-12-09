@@ -799,12 +799,14 @@ func _restore_vehicle_ownership() -> void:
 		var description: Dictionary = deed.get("description", {})
 		var vehicle_name := String(description.get("vehicle_name", ""))
 		for car in vehicles:
-			if car.name == vehicle_name and String(deed.get("owner", "")) == "PLAYER-001":
+			if car.name == vehicle_name:
+				var deed_owner := String(deed.get("owner", ""))
 				car.set_meta("vehicle_deed_id", String(deed.get("id", "")))
-				car.set_meta("vehicle_owner_id", "PLAYER-001")
+				car.set_meta("vehicle_owner_id", deed_owner)
 				var vehicle_label := car.get_node_or_null("VehicleLabel") as Label3D
 				if vehicle_label != null:
-					vehicle_label.text = "%s  |  سنددار" % car.name.replace("_", " ")
+					var status_text := "سنددار" if deed_owner == "PLAYER-001" else "واگذارشده"
+					vehicle_label.text = "%s  |  %s" % [car.name.replace("_", " "), status_text]
 
 func purchase_vehicle(car: Node3D, pin: String) -> bool:
 	if not is_instance_valid(car) or not bool(car.get_meta("can_purchase_vehicle", false)):
