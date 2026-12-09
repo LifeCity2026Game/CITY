@@ -8,8 +8,7 @@ const FACTORIES := [
 	{"id":"food","name":"مواد غذایی","product":"مواد غذایی","investment_price":1500,"management_price":7500},
 	{"id":"appliances","name":"لوازم خانگی","product":"لوازم خانگی","investment_price":2000,"management_price":10000},
 	{"id":"digital","name":"دیجیتال","product":"کالای دیجیتال","investment_price":3000,"management_price":15000},
-	{"id":"building_materials","name":"مصالح ساختمانی","product":"مصالح","investment_price":4000,"management_price":20000},
-	{"id":"construction","name":"ساختمان","product":"خدمات ساخت‌وساز","investment_price":4000,"management_price":20000},
+	{"id":"construction","name":"ساختمان","product":"مصالح و خدمات ساخت‌وساز","investment_price":4000,"management_price":20000},
 	{"id":"automotive","name":"خودروسازی","product":"قطعات خودرو","investment_price":6000,"management_price":30000},
 	{"id":"defense","name":"صنایع دفاعی","product":"تجهیزات پشتیبانی","investment_price":7000,"management_price":35000}
 ]
