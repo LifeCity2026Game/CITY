@@ -175,7 +175,7 @@ func _material(color: Color, metallic: float = 0.0, roughness: float = 0.72) -> 
 	material.roughness = roughness
 	return material
 
-func _add_box(parent: Node3D, title: String, pos: Vector3, size: Vector3, color: Color, solid: bool = true) -> void:
+func _add_box(parent: Node3D, title: String, pos: Vector3, size: Vector3, material_or_color: Variant, solid: bool = true) -> void:
 	var body := StaticBody3D.new() if solid else Node3D.new()
 	body.name = title
 	body.position = pos
@@ -184,7 +184,12 @@ func _add_box(parent: Node3D, title: String, pos: Vector3, size: Vector3, color:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh_instance.mesh = mesh
-	mesh_instance.material_override = _material(color)
+	if material_or_color is Material:
+		mesh_instance.material_override = material_or_color
+	elif material_or_color is Color:
+		mesh_instance.material_override = _material(material_or_color)
+	else:
+		push_error("Unsupported _add_box material for %s" % title)
 	body.add_child(mesh_instance)
 	if solid:
 		var collision := CollisionShape3D.new()
