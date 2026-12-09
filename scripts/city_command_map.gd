@@ -185,7 +185,7 @@ func _build_route_preview() -> void:
 	for value in ROAD_GRID:
 		if absf(value - start.x) < absf(nearest_x - start.x):
 			nearest_x = value
-		if absf(value - _selected_destination.x) < absf(value - _selected_destination.x):
+		if absf(value - _selected_destination.x) < absf(nearest_x - _selected_destination.x):
 			nearest_x = value
 		if absf(value - start.z) < absf(nearest_z - start.z):
 			nearest_z = value
