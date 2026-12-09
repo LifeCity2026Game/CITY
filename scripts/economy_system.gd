@@ -242,11 +242,37 @@ func issue_check(account_id: String, amount: int, pin: String, due_days: int, it
 		"due_day": game_day + due_days,
 		"status": "در انتظار",
 		"item": item_name,
-		"tax_amount": int(round(float(amount) * PURCHASE_TAX_RATE)) if not item_name.is_empty() else 0
+		"tax_amount": 0,
+		"used_amount": 0,
+		"tax_total": 0,
+		"remaining_amount": amount,
+		"uses": []
 	}
 	_record("صدور چک", account_id, amount, "%s | سررسید روز %d" % [check_id, game_day + due_days])
 	_save_state()
 	return check_id
+
+func use_check(check_id: String, purchase_amount: int, item_name: String) -> bool:
+	if not _checks.has(check_id) or purchase_amount <= 0:
+		return false
+	var check: Dictionary = _checks[check_id]
+	if String(check.get("status", "")) != "در انتظار" or int(check.get("due_day", 0)) < game_day:
+		return false
+	var tax := int(round(float(purchase_amount) * PURCHASE_TAX_RATE))
+	var gross := purchase_amount + tax
+	var remaining := int(check.get("remaining_amount", check.get("amount", 0)))
+	if gross > remaining:
+		return false
+	check["used_amount"] = int(check.get("used_amount", 0)) + purchase_amount
+	check["tax_total"] = int(check.get("tax_total", check.get("tax_amount", 0))) + tax
+	check["remaining_amount"] = remaining - gross
+	var uses: Array = check.get("uses", [])
+	uses.append({"day": game_day, "item": item_name, "amount": purchase_amount, "tax": tax})
+	check["uses"] = uses
+	_checks[check_id] = check
+	_record("خرید با چک", String(check.get("issuer", "")), purchase_amount, "%s | چک %s | مالیات %d | مانده %d" % [item_name, check_id, tax, int(check.remaining_amount)])
+	_save_state()
+	return true
 
 func get_prison_records() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -286,15 +312,21 @@ func advance_game_day() -> void:
 		if String(check.status) != "در انتظار" or int(check.due_day) > game_day:
 			continue
 		var issuer: Dictionary = _accounts[check.issuer]
-		var total_due := int(check.amount) + int(check.get("tax_amount", 0))
+		var used_amount := int(check.get("used_amount", 0))
+		var tax_total := int(check.get("tax_total", check.get("tax_amount", 0)))
+		var total_due := used_amount + tax_total
+		if used_amount <= 0:
+			check.status = "منقضی"
+			check_status_changed.emit(String(check_id), String(check.status))
+			continue
 		if bool(issuer.creator) or int(issuer.balance) >= total_due:
 			if not bool(issuer.creator):
 				issuer.balance = int(issuer.balance) - total_due
-			if int(check.get("tax_amount", 0)) > 0:
-				state_treasury += int(check.tax_amount)
-				_record("مالیات خرید با چک", "STATE-TREASURY", int(check.tax_amount), "۱۰٪ مالیات از خرید با چک %s" % check_id)
+			if tax_total > 0:
+				state_treasury += tax_total
+				_record("مالیات خرید با چک", "STATE-TREASURY", tax_total, "۱۰٪ مالیات خریدهای چک %s" % check_id)
 			check.status = "پاس‌شده"
-			_record("وصول چک", String(check.issuer), total_due, String(check_id))
+			_record("وصول چک", String(check.issuer), total_due, "%s | مبلغ مصرف‌شده %d | مانده استفاده‌نشده %d" % [String(check_id), used_amount, int(check.get("remaining_amount", 0))])
 		else:
 			check.status = "برگشتی"
 			var sentence_days := int(ceil(float(check.amount) / 100000.0))
@@ -412,9 +444,10 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["افتتاح حساب", _ui_open_account], ["خزانه دولت", _show_treasury]])
 	_add_action_row(column, [["واریز آزمایشی", _ui_deposit], ["برداشت", _ui_withdraw]])
 	_add_action_row(column, [["انتقال اینترنتی", _ui_transfer], ["خرید با مالیات ۱۰٪", _ui_purchase]])
-	_add_action_row(column, [["صدور چک", _ui_issue_check], ["وضعیت چک‌ها", _show_checks]])
+	_add_action_row(column, [["صدور چک", _ui_issue_check], ["پرداخت با چک", _ui_use_check]])
+	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
-	_add_action_row(column, [["بخشودگی حکم (سازنده)", _ui_pardon_prisoner], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
+	_add_action_row(column, [["بخشودگی حکم (سازنده)", _ui_pardon_prisoner], ["سوابق زندان", _show_prison]])
 	open_button.pressed.connect(func():
 		_panel.visible = not _panel.visible
 		_refresh_balance()
@@ -488,6 +521,17 @@ func _ui_purchase() -> void:
 func _ui_issue_check() -> void:
 	var check_id := issue_check(_active_account, _input_amount(), _pin_input.text, _check_days.selected + 1, _target_input.text)
 	_set_status("چک صادر شد: %s" % check_id if not check_id.is_empty() else "صدور چک ناموفق؛ فقط حساب شماره ۱ و مهلت ۱ تا ۱۰ روز مجاز است.")
+
+func _ui_use_check() -> void:
+	var check_id := _target_input.text.strip_edges()
+	var amount := _input_amount()
+	if check_id.is_empty() or amount <= 0:
+		_set_status("کد چک و مبلغ خرید را وارد کن.")
+		return
+	if use_check(check_id, amount, "خرید فروشگاه"):
+		_set_status("خرید با چک ثبت شد. مانده چک تا سررسید قابل استفاده است.")
+	else:
+		_set_status("پرداخت ناموفق: کد، سررسید یا مانده چک را بررسی کن.")
 
 func _refresh_balance() -> void:
 	if _accounts.has(_active_account):
