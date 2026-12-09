@@ -74,6 +74,7 @@ const JOB_WAGES := {
 }
 const JOBS := ["کارگر کارخانه","کارمند فروشگاه","کارمند مخابرات","فروشنده خودرو","مشاور املاک","کارمند بیمارستان","پرستار","کارمند بانک","سردفتر","کارمند وزارت کار","کارمند شهرداری","کارمند دولت","کارمند وزارت اطلاعات","کارمند بانک مرکزی","پزشک","سرباز","افسر","فرمانده شاخه ارتش","فرمانده ارتش","زندانبان","رئیس زندان","مدیر شعبه بانک","مدیر بانک مرکزی","شهردار","وزیر اطلاعات","رئیس دولت","مدیر کارخانه","مدیر شرکت"]
 const ARMY_BRANCHES := ["نیروی زمینی","نیروی هوایی","نیروی دریایی","نیروی فضایی","گارد ملی","گارد ساحلی","تفنگداران دریایی"]
+const ROLE_PERMISSIONS := {"وزیر اطلاعات":["citizen.read"],"مدیر بانک مرکزی":["bank.central","prison.pardon"],"مدیر بانک":["bank.manage"],"شهردار":["city.maintenance","city.services"],"رئیس زندان":["prison.manage"],"وزیر کار":["jobs.review"],"فرمانده ارتش":["army.command"],"فرمانده نیروی زمینی":["army.ground"],"فرمانده نیروی هوایی":["army.air"],"فرمانده نیروی دریایی":["army.naval","army.marines"],"فرمانده نیروی فضایی":["army.space"],"فرمانده گارد ملی":["army.national_guard"],"فرمانده گارد ساحلی":["army.coast_guard"],"فرمانده تفنگداران دریایی":["army.marines"]}
 const ROLE_LIST := ["وزیر اطلاعات","مدیر بانک مرکزی","مدیر بانک","شهردار","رئیس زندان","وزیر کار","فرمانده ارتش","فرمانده نیروی زمینی","فرمانده نیروی هوایی","فرمانده نیروی دریایی","فرمانده نیروی فضایی","فرمانده گارد ملی","فرمانده گارد ساحلی","فرمانده تفنگداران دریایی"]
 
 var _economy: Node
@@ -265,6 +266,7 @@ func _build_ui() -> void:
 		[["وضعیت مخابرات و سیم‌کارت‌ها", _show_telecom],["اسناد مالکیت", _show_documents]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
 		[["پنل نقش‌های مدیریتی", _show_roles],["انتصاب نقش به شهروند", _assign_role]],
+		[["لغو نقش انتخاب‌شده", _revoke_role],["گزارش مجوزها", _show_permissions]],
 		[["پیشنهاد انتقال سند", _request_transfer],["تأیید انتقال با کد", _accept_transfer_offer]],
 		[["رد انتقال با کد", _reject_transfer_offer],["گزارش دارایی‌ها", _show_properties]],
 		[["سفارش اینترنتی", _place_order],["پیگیری سفارش", _show_orders]]
@@ -421,8 +423,8 @@ func _apply_job() -> void:
 	_set_status("درخواست شغل «%s» برای بررسی وزارت کار ثبت شد." % job)
 
 func _approve_job() -> void:
-	if _owner_id != "PLAYER-001":
-		_set_status("دسترسی رد شد: فقط سازنده یا مدیر مجاز وزارت کار می‌تواند درخواست را بررسی کند.")
+	if _owner_id != "PLAYER-001" and not has_permission(_owner_id, "jobs.review"):
+		_set_status("دسترسی رد شد: فقط سازنده یا وزیر کار می‌تواند درخواست را بررسی کند.")
 		return
 	var citizen_id := _target.text.strip_edges()
 	var job := String(JOBS[_job_picker.selected])
@@ -453,7 +455,7 @@ func _approve_job() -> void:
 	_set_status("درخواست پذیرفته شد: %s | %s | حقوق روزانه %s سکه." % [citizen_id,job,_format_money(int(JOB_WAGES[job]))])
 
 func _reject_job() -> void:
-	if _owner_id != "PLAYER-001":
+	if _owner_id != "PLAYER-001" and not has_permission(_owner_id, "jobs.review"):
 		_set_status("رد درخواست فقط با مجوز وزارت کار انجام می‌شود.")
 		return
 	var citizen_id := _target.text.strip_edges()
@@ -626,14 +628,54 @@ func has_role(citizen_id: String, role_name: String) -> bool:
 	var roles: Array = _assigned_roles.get(citizen_id, [])
 	return roles.has(role_name)
 
+func has_permission(citizen_id: String, permission: String) -> bool:
+	if citizen_id == "PLAYER-001":
+		return true
+	var roles: Array = _assigned_roles.get(citizen_id, [])
+	for role_name in roles:
+		var permissions: Array = ROLE_PERMISSIONS.get(String(role_name), [])
+		if permissions.has(permission):
+			return true
+	return false
+
+func get_role_permissions(role_name: String) -> Array:
+	return ROLE_PERMISSIONS.get(role_name, []).duplicate()
+
 func _show_roles() -> void:
 	var lines := ["نقش‌های مدیریتی ثبت‌شده:"]
 	for citizen_id in _assigned_roles:
 		var roles: Array = _assigned_roles[citizen_id]
 		lines.append("%s: %s" % [String(citizen_id), "، ".join(PackedStringArray(roles))])
 	lines.append("شاخه‌های ارتش: " + "، ".join(ARMY_BRANCHES))
-	lines.append("نقش‌ها در این نمونه محلی ذخیره می‌شوند؛ احراز هویت امن و همگام‌سازی آنلاین در مرحله سرور لازم است.")
+	lines.append("داده‌ها در این نمونه محلی‌اند؛ سرور آنلاین باید مجوز نهایی را اعتبارسنجی کند.")
 	_set_status("\n".join(lines))
+
+func _revoke_role() -> void:
+	if _owner_id != "PLAYER-001":
+		_set_status("لغو نقش فقط برای سازنده مجاز است.")
+		return
+	var citizen_id := _target.text.strip_edges()
+	var role_name := _role_picker.get_item_text(_role_picker.selected)
+	var roles: Array = _assigned_roles.get(citizen_id, [])
+	if not roles.has(role_name):
+		_set_status("این شهروند چنین نقشی ندارد.")
+		return
+	roles.erase(role_name)
+	if roles.is_empty():
+		_assigned_roles.erase(citizen_id)
+	else:
+		_assigned_roles[citizen_id] = roles
+	if _registry != null:
+		_registry.update_citizen_field(citizen_id, "roles", roles)
+	_save_state()
+	_set_status("نقش «%s» از %s لغو شد." % [role_name,citizen_id])
+
+func _show_permissions() -> void:
+	var lines := ["جدول مجوزهای نقش:"]
+	for role_name in ROLE_LIST:
+		lines.append("%s: %s" % [role_name, ", ".join(PackedStringArray(get_role_permissions(role_name)))])
+	_set_status("\n".join(lines))
+
 
 func _request_transfer() -> void:
 	var target_id := _target.text.strip_edges()
