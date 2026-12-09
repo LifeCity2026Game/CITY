@@ -6,6 +6,7 @@ const SAVE_PATH := "user://lifecity_citizens.cfg"
 
 var _profiles: Dictionary = {}
 var _economy: Node
+var _ownership: Node
 var _panel: PanelContainer
 var _list: VBoxContainer
 var _details: Label
@@ -15,6 +16,7 @@ var _selected_id := ""
 func _ready() -> void:
 	_load_profiles()
 	_economy = get_parent().get_node_or_null("EconomySystem")
+	_ownership = get_parent().get_node_or_null("OwnershipRegistry")
 	if _economy != null:
 		if _economy.has_signal("balance_changed"):
 			_economy.balance_changed.connect(_on_balance_changed)
@@ -169,17 +171,28 @@ func _show_details(citizen_id: String) -> void:
 		return
 	var p: Dictionary = _profiles[citizen_id]
 	var account_id := String(p.get("account_id", ""))
-	var balance_text := "حساب ثبت نشده"
-	var transactions_text := "گردش حساب ثبت نشده"
-	if _economy != null and not account_id.is_empty():
-		balance_text = "%s سکه" % _economy.get_balance(account_id)
-		var statement: Array = _economy.get_statement(account_id)
-		var rows: Array[String] = []
-		for row in statement:
-			rows.append("روز %s | %s | %s | %s" % [str(row.get("day", "?")), String(row.get("type", "")), str(row.get("amount", 0)), String(row.get("details", ""))])
-		transactions_text = "\n".join(rows) if not rows.is_empty() else "تراکنشی ثبت نشده"
-	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nحساب بانکی: %s\nموجودی: %s\nنقش‌ها: %s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nگردش حساب:\n%s" % [
+	var account_lines: Array[String] = []
+	var transaction_lines: Array[String] = []
+	if _economy != null:
+		var account_ids: Array[String] = _economy.get_account_ids_for_owner(String(p.get("name", citizen_id)))
+		if not account_id.is_empty() and not account_ids.has(account_id):
+			account_ids.append(account_id)
+		for linked_account_id in account_ids:
+			var snapshot: Dictionary = _economy.get_account_snapshot(linked_account_id)
+			if snapshot.is_empty():
+				continue
+			account_lines.append("%s | حساب %d | %s سکه" % [linked_account_id, int(snapshot.get("number", 0)), "نامحدود" if bool(snapshot.get("creator", false)) else str(snapshot.get("balance", 0))])
+			for row in _economy.get_statement(linked_account_id):
+				transaction_lines.append("%s | %s | %s | %s" % [linked_account_id, str(row.get("day", "?")), String(row.get("type", "")), String(row.get("details", ""))])
+	var deed_lines: Array[String] = []
+	if _ownership != null:
+		for deed in _ownership.get_deeds_for_owner(citizen_id):
+			deed_lines.append("%s | %s | %s" % [String(deed.get("id", "")), String(deed.get("kind", "")), str(deed.get("description", {}))])
+	var accounts_text := "\n".join(account_lines) if not account_lines.is_empty() else "حساب ثبت نشده"
+	var transactions_text := "\n".join(transaction_lines) if not transaction_lines.is_empty() else "گردش حساب ثبت نشده"
+	var deeds_text := "\n".join(deed_lines) if not deed_lines.is_empty() else "سندی در دفتر مالکیت ثبت نشده"
+	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nنقش‌ها: %s\n\nحساب‌ها و موجودی‌ها:\n%s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nاسناد دفتر مالکیت:\n%s\n\nگردش حساب:\n%s" % [
 		citizen_id, String(p.get("name", "")), String(p.get("kind", "")), String(p.get("job", "")),
-		String(p.get("marital_status", "ثبت‌نشده")), account_id if not account_id.is_empty() else "ندارد",
-		balance_text, str(p.get("roles", [])), str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), transactions_text
+		String(p.get("marital_status", "ثبت‌نشده")), str(p.get("roles", [])), accounts_text,
+		str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), deeds_text, transactions_text
 	]
