@@ -24,6 +24,7 @@ static func build(root: Node3D, data: Dictionary) -> void:
 	_build_interior(root, length, width, kind, cabin_trim, chrome)
 	if kind == "sedan":
 		_build_dena_plus_details(root, length, width, paint, dark, chrome, lamp, red_lamp)
+		_build_dena_plus_cabin_details(root, length, width, dark, chrome)
 	root.set_meta("vehicle_model_kind", kind)
 	root.set_meta("vehicle_model_source", "LIFE CITY original procedural mesh")
 
@@ -324,6 +325,45 @@ static func _build_interior(root: Node3D, length: float, width: float, kind: Str
 	fan_blade.mesh = fan_mesh
 	fan_blade.material_override = trim
 	fan.add_child(fan_blade)
+
+
+static func _build_dena_plus_cabin_details(root: Node3D, length: float, width: float, dark: StandardMaterial3D, chrome: StandardMaterial3D) -> void:
+	# Dena Plus-specific cockpit and cabin finish.
+	var soft_trim := _material(Color(0.055, 0.06, 0.065), 0.0, 0.88)
+	var leather := _material(Color(0.105, 0.095, 0.082), 0.0, 0.92)
+	var display := _material(Color(0.012, 0.025, 0.032), 0.12, 0.18)
+	var gauge := _material(Color(0.18, 0.72, 0.86), 0.25, 0.24)
+	_add_box(root, "Dena_Steering_Hub", Vector3(-width * 0.22, 1.13, -length * 0.19), Vector3(0.075, 0.075, 0.045), chrome.albedo_color, 0.72, 0.24)
+	for spoke_index in range(3):
+		var angle := TAU * float(spoke_index) / 3.0
+		var spoke := MeshInstance3D.new()
+		spoke.name = "Dena_Steering_Spoke_%d" % spoke_index
+		var spoke_mesh := BoxMesh.new()
+		spoke_mesh.size = Vector3(0.018, 0.12, 0.022)
+		spoke.mesh = spoke_mesh
+		spoke.material_override = chrome
+		spoke.position = Vector3(-width * 0.22, 1.13, -length * 0.19) + Vector3(sin(angle) * 0.055, cos(angle) * 0.055, 0.0)
+		spoke.rotation.z = -angle
+		root.add_child(spoke)
+	_add_box(root, "Dena_Instrument_Display", Vector3(-width * 0.22, 1.16, -length * 0.225), Vector3(0.31, 0.075, 0.018), display.albedo_color, 0.0, 0.22)
+	for gauge_index in range(2):
+		_add_box(root, "Dena_Gauge_%d" % gauge_index, Vector3(-width * 0.22 + (float(gauge_index) - 0.5) * 0.13, 1.16, -length * 0.238), Vector3(0.085, 0.045, 0.012), gauge.albedo_color, 0.0, 0.35)
+	_add_box(root, "Dena_Gear_Shift_Boot", Vector3(width * 0.10, 1.035, -0.02), Vector3(0.14, 0.045, 0.15), soft_trim.albedo_color, 0.0, 0.9)
+	_add_box(root, "Dena_Accelerator_Pedal", Vector3(-width * 0.16, 0.91, -length * 0.16), Vector3(0.07, 0.13, 0.025), chrome.albedo_color, 0.25, 0.62)
+	_add_box(root, "Dena_Brake_Pedal", Vector3(-width * 0.25, 0.91, -length * 0.16), Vector3(0.075, 0.13, 0.025), chrome.albedo_color, 0.25, 0.62)
+	_add_box(root, "Dena_Clutch_Pedal", Vector3(-width * 0.34, 0.91, -length * 0.16), Vector3(0.075, 0.13, 0.025), chrome.albedo_color, 0.25, 0.62)
+	for seat_row in [-0.16, 0.20]:
+		for side in [-1.0, 1.0]:
+			var seat_x := side * width * 0.19
+			_add_box(root, "Dena_Seat_Headrest_%s_%s" % [seat_row, side], Vector3(seat_x, 1.47, seat_row - 0.10), Vector3(0.22, 0.13, 0.10), leather.albedo_color, 0.0, 0.9)
+			_add_box(root, "Dena_Seat_Insert_%s_%s" % [seat_row, side], Vector3(seat_x, 1.245, seat_row - 0.10), Vector3(0.20, 0.22, 0.035), soft_trim.albedo_color, 0.0, 0.95)
+	for side in [-1.0, 1.0]:
+		_add_box(root, "Dena_Door_Card_%s" % side, Vector3(side * width * 0.355, 0.98, 0.015), Vector3(0.045, 0.24, length * 0.29), leather.albedo_color, 0.0, 0.9)
+		_add_box(root, "Dena_Interior_Door_Trim_%s" % side, Vector3(side * width * 0.382, 1.045, -0.005), Vector3(0.018, 0.025, length * 0.20), chrome.albedo_color, 0.65, 0.32)
+		_add_box(root, "Dena_Door_Speaker_%s" % side, Vector3(side * width * 0.383, 0.91, length * 0.105), Vector3(0.018, 0.13, 0.13), dark.albedo_color, 0.0, 0.8)
+	_add_box(root, "Dena_Rear_Armrest", Vector3(0.0, 1.12, length * 0.205), Vector3(0.20, 0.07, 0.16), leather.albedo_color, 0.0, 0.9)
+	_add_box(root, "Dena_Rear_Air_Vents", Vector3(0.0, 1.015, 0.045), Vector3(0.16, 0.075, 0.025), chrome.albedo_color, 0.55, 0.35)
+
 
 static func _add_quad(root: Node3D, label: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Material) -> void:
 	var surface := SurfaceTool.new()
