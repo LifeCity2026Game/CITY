@@ -126,6 +126,7 @@ func _process(delta: float) -> void:
 		for sim_number in _data_packages:
 			_data_packages[sim_number] = maxi(0, int(_data_packages[sim_number]) - 1)
 		_data_days = int(_data_packages.get(_selected_sim_number(), 0))
+		_refresh_sim_picker()
 		_save_state()
 	while _last_payroll_day < int(_economy.game_day):
 		_last_payroll_day += 1
@@ -209,9 +210,17 @@ func _build_ui() -> void:
 	_panel.offset_bottom = -34
 	_panel.visible = false
 	layer.add_child(_panel)
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = 10
+	scroll.offset_top = 10
+	scroll.offset_right = -10
+	scroll.offset_bottom = -10
+	_panel.add_child(scroll)
 	var root := VBoxContainer.new()
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 6)
-	_panel.add_child(root)
+	scroll.add_child(root)
 	var header := HBoxContainer.new()
 	root.add_child(header)
 	var title := Label.new()
@@ -306,6 +315,10 @@ func _build_ui() -> void:
 		_service.add_item("%s | %s سکه" % [item.name, item.price])
 	open.pressed.connect(func():
 		_panel.visible = not _panel.visible
+		_refresh_citizen_picker()
+		_refresh_deed_picker()
+		_refresh_property_picker()
+		_refresh_sim_picker()
 		_refresh_status()
 	)
 
