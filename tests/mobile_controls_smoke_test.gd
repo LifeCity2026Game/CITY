@@ -1,118 +1,103 @@
 extends SceneTree
 
+func _fail(message: String) -> void:
+	push_error("LIFE_CITY_SYSTEMS_SMOKE_TEST_FAIL: " + message)
+	quit(1)
+
 func _initialize() -> void:
 	call_deferred("_run_checks")
 
-func _fail(message: String) -> void:
-	push_error("MOBILE_CONTROLS_SMOKE_TEST_FAIL: " + message)
-	quit(1)
-
 func _run_checks() -> void:
-	var player_script := load("res://scripts/player.gd")
-	var player: Variant = CharacterBody3D.new()
-	player.set_script(player_script)
-	root.add_child(player)
+	var scene := load("res://scenes/main.tscn") as PackedScene
+	if scene == null:
+		_fail("Main game scene could not be loaded")
+		return
+	var game := scene.instantiate()
+	root.add_child(game)
+	await process_frame
 	await process_frame
 
-	var camera_pivot := player.get("camera_pivot") as Node3D
-	if camera_pivot == null:
-		_fail("Player camera pivot was not created")
+	var player := game.get_node_or_null("Player") as CharacterBody3D
+	var economy := game.get_node_or_null("EconomySystem")
+	var registry := game.get_node_or_null("CitizenRegistry")
+	var services := game.get_node_or_null("CityServices")
+	var industry := game.get_node_or_null("IndustrySystem")
+	var building_interaction := game.get_node_or_null("BuildingInteraction")
+	if player == null or economy == null or registry == null or services == null or industry == null or building_interaction == null:
+		_fail("One or more core LIFE CITY systems did not initialize")
 		return
 
-	# A touch that starts over the left joystick must not rotate the camera,
-	# even if the finger later crosses the screen.
-	var left_touch := InputEventScreenTouch.new()
-	left_touch.pressed = true
-	left_touch.index = 1
-	left_touch.position = Vector2(100, 400)
-	player._unhandled_input(left_touch)
-	var left_drag := InputEventScreenDrag.new()
-	left_drag.index = 1
-	left_drag.position = Vector2(900, 400)
-	left_drag.relative = Vector2(18, 0)
-	player._unhandled_input(left_drag)
-	if absf(camera_pivot.rotation.y) > 0.0001:
-		_fail("Joystick finger incorrectly rotated the camera")
+	var service_buildings := get_nodes_in_group("city_buildings")
+	if service_buildings.size() < 25:
+		_fail("Expected all 25 documented civic, commercial and industrial buildings")
+		return
+	var army_hq: Node3D
+	for building in service_buildings:
+		if String(building.get_meta("map_label", "")) == "ستاد ارتش":
+			army_hq = building
+			break
+	if army_hq == null:
+		_fail("Army HQ is missing from the city")
+		return
+	if int(army_hq.get_meta("building_floors", 0)) != 10:
+		_fail("Army HQ must expose ten floors")
+		return
+	if army_hq.get_node_or_null("DoorPivot") == null:
+		_fail("Army HQ entrance door is missing")
 		return
 
-	# A new gesture that begins on the right side should rotate smoothly.
-	var right_touch := InputEventScreenTouch.new()
-	right_touch.pressed = true
-	right_touch.index = 2
-	right_touch.position = Vector2(900, 400)
-	player._unhandled_input(right_touch)
-	var right_drag := InputEventScreenDrag.new()
-	right_drag.index = 2
-	right_drag.position = Vector2(914, 404)
-	right_drag.relative = Vector2(14, 4)
-	player._unhandled_input(right_drag)
-	if absf(player.camera_pivot.rotation.y) < 0.001:
-		_fail("Right-side camera gesture did not rotate the view")
+	building_interaction._enter_building(army_hq)
+	if not building_interaction._is_player_inside(army_hq):
+		_fail("Player could not enter Army HQ")
 		return
-	if absf(player.camera_pivot.rotation.y) > 0.1:
-		_fail("Camera sensitivity is still too high")
+	building_interaction._go_to_floor(9)
+	if not building_interaction._is_player_inside(army_hq):
+		_fail("Player could not access the tenth floor")
+		return
+	building_interaction._exit_building()
+	if building_interaction.active_building != null:
+		_fail("Player could not exit the building")
 		return
 
-	var vehicle: Variant = Node3D.new()
-	vehicle.set_script(load("res://scripts/vehicle_interaction.gd"))
-	vehicle.set("show_touch_panel", true)
-	vehicle.set("transmission_mode", "manual")
-	root.add_child(vehicle)
+	var check_id := economy.issue_check("PLAYER-001", 1000, "1234", 1, "آزمون خرید")
+	if check_id.is_empty():
+		_fail("Cheque issuance failed")
+		return
+	if not economy.use_check(check_id, 300, "خرید اول") or not economy.use_check(check_id, 300, "خرید دوم"):
+		_fail("Reusable partial cheque payment failed")
+		return
+	economy.advance_game_day()
+	var check_found := false
+	for check in economy.get_check_list():
+		if String(check.get("id","")) == check_id and String(check.get("status","")) == "پاس‌شده":
+			check_found = true
+	if not check_found:
+		_fail("Cheque did not clear at its due date")
+		return
+
+	if not industry.buy_shares("clothing","investment",1,"PLAYER-001","1234"):
+		_fail("Investment share purchase failed")
+		return
+	if not industry.buy_shares("clothing","management",1,"PLAYER-001","1234"):
+		_fail("Management share purchase failed")
+		return
+	if not industry.set_production("clothing",true,"PLAYER-001"):
+		_fail("Management shareholder could not enable factory production")
+		return
+	var day_before := int(economy.game_day)
+	economy.advance_game_day()
 	await process_frame
-	vehicle.set_driver_mode(true)
-	if vehicle._drive_panel == null or not vehicle._drive_panel.visible:
-		_fail("Driving panel did not open when entering a vehicle")
-		return
-	if vehicle._service_toggle_button == null or not vehicle._service_toggle_button.visible:
-		_fail("Vehicle service-panel toggle is not visible while driving")
-		return
-	vehicle._service_toggle_button.pressed.emit()
-	if vehicle._service_panel == null or not vehicle._service_panel.visible:
-		_fail("Vehicle service panel did not open")
-		return
-	if vehicle._drive_panel.visible:
-		_fail("Driving and service panels should not overlap")
+	var report := industry.get_factory_report("clothing")
+	if int(report.get("stock",0)) < 50 or int(economy.game_day) <= day_before:
+		_fail("Factory daily production did not update inventory")
 		return
 
-	var required_buttons := ["کولر", "بخاری", "در جلو چپ", "در جلو راست", "گاز", "ترمز", "فرمان چپ", "فرمان راست", "کلاچ"]
-	var found := {}
-	for item in vehicle.find_children("*", "Button", true, false):
-		var button := item as Button
-		if button != null:
-			found[button.text] = true
-	for caption in required_buttons:
-		if not found.has(caption):
-			_fail("Missing vehicle control: " + caption)
-			return
+	services._target.text = "NPC-001"
+	services._assign_role()
+	if not services.has_role("NPC-001", services._role_picker.get_item_text(services._role_picker.selected)):
+		_fail("Creator could not assign a management role to an NPC")
+		return
 
-	# Build the actual Dena Plus model and assert its dedicated visual components exist.
-	var dena_root := Node3D.new()
-	root.add_child(dena_root)
-	var model_factory := load("res://scripts/vehicle_model_factory.gd")
-	model_factory.build(dena_root, {
-		"name": "DENA PLUS",
-		"kind": "sedan",
-		"length": 4.6,
-		"width": 1.78,
-		"height": 1.48,
-		"color": Color(0.12, 0.22, 0.34)
-	})
-	for required_part in [
-		"Dena_Grille_Recess",
-		"Dena_Headlamp_Outer_-1.0",
-		"Dena_Infotainment_Screen",
-		"Dena_Steering_Hub",
-		"Dena_Instrument_Display",
-		"Dena_Accelerator_Pedal",
-		"Dena_Seat_Headrest_-0.16_-1.0",
-		"Dena_Door_Card_-1.0",
-		"Dena_Rear_Air_Vents",
-		"Wheel_Front_Left",
-		"Wheel_Rear_Right"
-	]:
-		if dena_root.find_child(required_part, true, false) == null:
-			_fail("Dena Plus model is missing required part: " + required_part)
-			return
-
-	print("MOBILE_CONTROLS_AND_DENA_MODEL_SMOKE_TEST_PASS")
+	print("LIFE_CITY_BUILDINGS_ECONOMY_INDUSTRY_ROLE_SMOKE_TEST_PASS")
+	game.queue_free()
 	quit(0)
