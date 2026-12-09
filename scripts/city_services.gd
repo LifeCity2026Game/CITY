@@ -456,7 +456,7 @@ func _confiscate_check_purchases(check_id: String) -> void:
 	_set_status("چک %s برگشت خورد؛ دارایی‌ها و خدمات خریداری‌شده با آن طبق سابقه مصادره شدند." % check_id)
 
 func _active_account() -> String:
-	return "PLAYER-001"
+	return String(_economy.get_active_account_id()) if _economy != null else "PLAYER-001"
 
 func _purchase(amount: int, item_name: String) -> bool:
 	if _economy == null:
