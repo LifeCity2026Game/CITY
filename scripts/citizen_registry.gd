@@ -40,6 +40,7 @@ func register_citizen(citizen_id: String, display_name: String, kind: String, jo
 	profile["home_addresses"] = profile.get("home_addresses", [])
 	profile["roles"] = profile.get("roles", [])
 	profile["shares"] = profile.get("shares", [])
+	profile["shares"] = profile.get("shares", [])
 	_profiles[citizen_id] = profile
 	_save_profiles()
 	_refresh_list()
@@ -192,8 +193,8 @@ func _show_details(citizen_id: String) -> void:
 	var accounts_text := "\n".join(account_lines) if not account_lines.is_empty() else "حساب ثبت نشده"
 	var transactions_text := "\n".join(transaction_lines) if not transaction_lines.is_empty() else "گردش حساب ثبت نشده"
 	var deeds_text := "\n".join(deed_lines) if not deed_lines.is_empty() else "سندی در دفتر مالکیت ثبت نشده"
-	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nنقش‌ها: %s\n\nحساب‌ها و موجودی‌ها:\n%s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nاسناد دفتر مالکیت:\n%s\n\nگردش حساب:\n%s" % [
+	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nنقش‌ها: %s\nسهام: %s\n\nحساب‌ها و موجودی‌ها:\n%s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nاسناد دفتر مالکیت:\n%s\n\nگردش حساب:\n%s" % [
 		citizen_id, String(p.get("name", "")), String(p.get("kind", "")), String(p.get("job", "")),
-		String(p.get("marital_status", "ثبت‌نشده")), str(p.get("roles", [])), accounts_text,
+		String(p.get("marital_status", "ثبت‌نشده")), str(p.get("roles", [])), str(p.get("shares", [])), accounts_text,
 		str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), deeds_text, transactions_text
 	]
