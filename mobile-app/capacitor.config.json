@@ -1,0 +1,9 @@
+{
+  "appId": "com.lifecity.game",
+  "appName": "LIFE CITY",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false
+  }
+}
