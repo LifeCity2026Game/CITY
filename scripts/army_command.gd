@@ -16,6 +16,7 @@ var _mission_picker: OptionButton
 var _branch_picker: OptionButton
 var _dispatch_button: Button
 var _status: Label
+var _panel: PanelContainer
 var _unit: Node3D
 var _target_position := Vector3.ZERO
 var _mission_active := false
@@ -69,20 +70,34 @@ func _build_panel() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "ArmyCommandUI"
 	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -310.0
-	panel.offset_top = 14.0
-	panel.offset_right = -14.0
-	panel.offset_bottom = 320.0
-	layer.add_child(panel)
+	var open_button := Button.new()
+	open_button.text = "فرماندهی ارتش"
+	open_button.position = Vector2(18, 344)
+	open_button.custom_minimum_size = Vector2(170, 44)
+	layer.add_child(open_button)
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_panel.offset_left = -310.0
+	_panel.offset_top = 14.0
+	_panel.offset_right = -14.0
+	_panel.offset_bottom = 320.0
+	_panel.visible = false
+	layer.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
-	panel.add_child(column)
+	_panel.add_child(column)
+	var header := HBoxContainer.new()
+	column.add_child(header)
 	var heading := Label.new()
 	heading.text = "فرماندهی هفت شاخه ارتش"
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(heading)
+	header.add_child(heading)
+	var close_button := Button.new()
+	close_button.text = "×"
+	close_button.pressed.connect(func(): _panel.visible = false)
+	header.add_child(close_button)
+	open_button.pressed.connect(func(): _panel.visible = not _panel.visible)
 
 	_branch_picker = OptionButton.new()
 	for branch in BRANCHES:
