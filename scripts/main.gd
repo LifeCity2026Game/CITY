@@ -445,13 +445,6 @@ func _build_npcs() -> void:
 		npc.position = positions[i]
 		add_child(npc)
 		npc.add_to_group("citizens")
-		var citizen_id := "NPC-%03d" % (i + 1)
-		var registry := get_node_or_null("CitizenRegistry")
-		var economy := get_node_or_null("EconomySystem")
-		var account_id := economy.register_npc_account("شهروند %d" % (i + 1), i + 1) if economy != null else ""
-		if registry != null:
-			registry.register_citizen(citizen_id, "شهروند %d" % (i + 1), "NPC", "شهروند", account_id)
-		npc.set_meta("citizen_info", "شناسه: %s | شغل: شهروند | وضعیت: فعال" % citizen_id)
 		var skin_colors := [Color(0.72,0.49,0.34),Color(0.88,0.68,0.52),Color(0.48,0.31,0.22)]
 		var skin := _material(skin_colors[i % skin_colors.size()])
 		var clothes := _material([Color(0.16,0.32,0.55),Color(0.35,0.22,0.16),Color(0.12,0.42,0.28)][i % 3])
