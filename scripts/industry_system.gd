@@ -84,6 +84,12 @@ func buy_shares(factory_id: String, share_type: String, quantity: int, buyer_id:
 	var owned := int(category.get(buyer_id,0))
 	if owned + quantity > TOTAL_SHARES:
 		return false
+	if share_type == "management":
+		var total_management := 0
+		for holder_id in category:
+			total_management += int(category[holder_id])
+		if total_management + quantity > TOTAL_SHARES:
+			return false
 	if _economy == null or not _economy.purchase(buyer_id,cost,pin,"خرید سهام %s (%s)" % [String(factory.name),share_type]):
 		return false
 	category[buyer_id] = owned + quantity
@@ -91,6 +97,30 @@ func buy_shares(factory_id: String, share_type: String, quantity: int, buyer_id:
 	_holdings[factory_id] = holdings
 	_save_state()
 	_refresh_status("خرید %d سهم %s از کارخانه %s ثبت شد." % [quantity,share_type,String(factory.name)])
+	return true
+
+func sell_shares(factory_id: String, share_type: String, quantity: int, seller_id: String, pin: String) -> bool:
+	var factory := _find_factory(factory_id)
+	if factory.is_empty() or not ["investment","management"].has(share_type) or quantity <= 0:
+		return false
+	var holdings: Dictionary = _holdings[factory_id]
+	var category: Dictionary = holdings[share_type]
+	var owned := int(category.get(seller_id,0))
+	if quantity > owned:
+		return false
+	var unit_price := int(factory.investment_price) if share_type == "investment" else int(factory.management_price)
+	var proceeds := unit_price * quantity
+	if _economy == null or not _economy.deposit(seller_id,proceeds,pin):
+		return false
+	var remaining := owned - quantity
+	if remaining == 0:
+		category.erase(seller_id)
+	else:
+		category[seller_id] = remaining
+	holdings[share_type] = category
+	_holdings[factory_id] = holdings
+	_save_state()
+	_refresh_status("فروش %d سهم %s از %s به مبلغ %d سکه ثبت شد." % [quantity,share_type,String(factory.name),proceeds])
 	return true
 
 func assign_factory_manager(factory_id: String, citizen_id: String) -> bool:
@@ -108,7 +138,7 @@ func set_production(factory_id: String, enabled: bool, citizen_id: String) -> bo
 		return false
 	var state: Dictionary = _factories[factory_id]
 	var manager_shares: Dictionary = _holdings[factory_id]["management"]
-	var permitted := _creator_authorized or String(state.get("manager","")) == citizen_id or int(manager_shares.get(citizen_id,0)) > 0
+	var permitted := _creator_authorized or String(state.get("manager","")) == citizen_id or int(manager_shares.get(citizen_id,0)) > int(TOTAL_SHARES / 2)
 	if not permitted:
 		return false
 	state["production_enabled"] = enabled
@@ -133,8 +163,20 @@ func get_factory_report(factory_id: String) -> Dictionary:
 		"investment_shares":holdings.get("investment",{}).duplicate(true),
 		"management_shares":holdings.get("management",{}).duplicate(true),
 		"investment_price":int(factory.investment_price),
-		"management_price":int(factory.management_price)
+		"management_price":int(factory.management_price),
+		"management_total_percent":_management_percent(factory_id),
+		"management_remaining_percent":100.0 - _management_percent(factory_id),
+		"purchase_price":int(factory.get("purchase_price",0)),
+		"target_daily_profit":int(factory.get("target_daily_profit",0))
 	}
+
+func _management_percent(factory_id: String) -> float:
+	var holdings: Dictionary = _holdings.get(factory_id,{})
+	var managers: Dictionary = holdings.get("management",{})
+	var total := 0
+	for holder_id in managers:
+		total += int(managers[holder_id])
+	return 100.0 * float(total) / float(TOTAL_SHARES)
 
 func set_creator_authorized(value: bool) -> void:
 	_creator_authorized = value
@@ -201,6 +243,10 @@ func _build_ui() -> void:
 	root.add_child(row_a)
 	_add_button(row_a,"خرید سهم سرمایه‌گذاری",func(): _buy_selected("investment"))
 	_add_button(row_a,"خرید سهم مدیریتی",func(): _buy_selected("management"))
+	var row_sell := HBoxContainer.new()
+	root.add_child(row_sell)
+	_add_button(row_sell,"فروش سهم سرمایه‌گذاری",func(): _sell_selected("investment"))
+	_add_button(row_sell,"فروش سهم مدیریتی",func(): _sell_selected("management"))
 	var row_b := HBoxContainer.new()
 	root.add_child(row_b)
 	_add_button(row_b,"روشن‌کردن تولید",func(): _set_selected_production(true))
@@ -237,6 +283,11 @@ func _buy_selected(share_type: String) -> void:
 		return
 	_refresh_status("خرید سهم ناموفق بود؛ موجودی، رمز، تعداد سهم یا سقف مالکیت را بررسی کن.")
 
+func _sell_selected(share_type: String) -> void:
+	var quantity := int(_share_quantity.text) if _share_quantity.text.is_valid_int() else 0
+	if not sell_shares(_selected_factory_id(),share_type,quantity,"PLAYER-001",_pin.text):
+		_refresh_status("فروش سهم ناموفق بود؛ مالکیت، تعداد یا رمز حساب را بررسی کن.")
+
 func _set_selected_production(enabled: bool) -> void:
 	if not set_production(_selected_factory_id(),enabled,"PLAYER-001"):
 		_refresh_status("دسترسی تولید رد شد؛ فقط مدیر کارخانه، دارنده سهم مدیریتی یا سازنده مجاز است.")
@@ -251,10 +302,11 @@ func _show_selected_report() -> void:
 		return
 	var investment: Dictionary = report.investment_shares
 	var management: Dictionary = report.management_shares
-	_refresh_status("%s\nمحصول: %s\nموجودی انبار: %d\nتولید تجمعی: %d\nوضعیت تولید: %s\nمدیر: %s\nسهم سرمایه‌گذاری: %d سکه | سهم مدیریتی: %d سکه (۵ برابر)\nسهام سرمایه‌گذاری: %s\nسهام مدیریتی: %s" % [
+	_refresh_status("%s\nمحصول: %s\nموجودی انبار: %d\nتولید تجمعی: %d\nوضعیت تولید: %s\nمدیر: %s\nسهم سرمایه‌گذاری: %d سکه | سهم مدیریتی: %d سکه (۱۰۰ برابر)\nسهام مدیریتی فروخته‌شده: %.1f%% | باقی‌مانده: %.1f%%\nقیمت خرید کارخانه: %d | سود هدف روزانه: %d\nسهام سرمایه‌گذاری: %s\nسهام مدیریتی: %s" % [
 		String(report.name),String(report.product),int(report.stock),int(report.produced_total),
 		"فعال" if bool(report.production_enabled) else "متوقف",String(report.manager),
-		int(report.investment_price),int(report.management_price),str(investment),str(management)
+		int(report.investment_price),int(report.management_price),float(report.management_total_percent),float(report.management_remaining_percent),
+		int(report.purchase_price),int(report.target_daily_profit),str(investment),str(management)
 	])
 
 func _refresh_status(message: String) -> void:
