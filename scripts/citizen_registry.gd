@@ -133,6 +133,10 @@ func _build_ui() -> void:
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll.add_child(_details)
 
+func open_panel() -> void:
+	_panel.visible = true
+	_refresh_list()
+
 func toggle_panel() -> void:
 	_panel.visible = not _panel.visible
 	if _panel.visible:
