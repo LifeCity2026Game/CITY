@@ -337,6 +337,18 @@ func _has_prison_management_access(actor_id: String) -> bool:
 	var services := get_parent().get_node_or_null("CityServices")
 	return services != null and (services.has_role(actor_id, "رئیس زندان") or services.has_role(actor_id, "مدیر بانک مرکزی"))
 
+func _citizen_id_for_account(account_id: String) -> String:
+	var registry := get_parent().get_node_or_null("CitizenRegistry")
+	if registry != null:
+		for profile in registry.get_all_profiles():
+			var citizen_id := String(profile.get("id",""))
+			if String(profile.get("account_id","")) == account_id:
+				return citizen_id
+			var owner_name := String(profile.get("name",""))
+			if not owner_name.is_empty() and get_account_owner(account_id) == owner_name:
+				return citizen_id
+	return account_id
+
 func post_bail_bond(issuer_id: String, deed_id: String) -> bool:
 	var ownership := get_parent().get_node_or_null("OwnershipRegistry")
 	if ownership == null or not _accounts.has(issuer_id):
@@ -350,7 +362,8 @@ func post_bail_bond(issuer_id: String, deed_id: String) -> bool:
 	if active_index < 0:
 		return false
 	var deed: Dictionary = ownership.get_deed(deed_id)
-	if deed.is_empty() or String(deed.get("owner", "")) != issuer_id or bool(deed.get("locked", false)):
+	var citizen_id := _citizen_id_for_account(issuer_id)
+	if deed.is_empty() or String(deed.get("owner", "")) != citizen_id or bool(deed.get("locked", false)):
 		return false
 	var description: Dictionary = deed.get("description", {})
 	var value := int(description.get("price", description.get("value", 0)))
