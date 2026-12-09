@@ -245,7 +245,8 @@ func _build_ui() -> void:
 		[["دریافت سیم‌کارت", _buy_sim],["خرید بسته اینترنت", _buy_data]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
 		[["پنل نقش‌های مدیریتی", _show_roles],["انتصاب نقش به شهروند", _assign_role]],
-		[["درخواست انتقال مالکیت", _request_transfer],["گزارش دارایی‌ها", _show_properties]],
+		[["پیشنهاد انتقال سند", _request_transfer],["تأیید انتقال با کد", _accept_transfer_offer]],
+		[["رد انتقال با کد", _reject_transfer_offer],["گزارش دارایی‌ها", _show_properties]],
 		[["سفارش اینترنتی", _place_order],["پیگیری سفارش", _show_orders]]
 	]
 	for row_data in rows:
@@ -464,16 +465,22 @@ func _buy_data() -> void:
 
 func _register_marriage() -> void:
 	var partner := _target.text.strip_edges()
-	if partner.is_empty():
-		_set_status("نام یا شناسه طرف دوم را وارد کن.")
+	if partner.is_empty() or partner == _owner_id or _registry == null:
+		_set_status("شناسه معتبر شهروند دیگری را وارد کن.")
+		return
+	var self_profile: Dictionary = _registry.get_profile(_owner_id)
+	var partner_profile: Dictionary = _registry.get_profile(partner)
+	if self_profile.is_empty() or partner_profile.is_empty():
+		_set_status("ثبت ازدواج فقط برای دو شهروند ثبت‌شده در وزارت اطلاعات ممکن است.")
+		return
+	if String(self_profile.get("marital_status", "ثبت‌نشده")) == "متأهل" or String(partner_profile.get("marital_status", "ثبت‌نشده")) == "متأهل":
+		_set_status("حداقل یکی از دو شهروند در حال حاضر متأهل ثبت شده است.")
 		return
 	_marriage_records.append({"person_a":_owner_id,"person_b":partner,"day":_economy.game_day if _economy != null else 1,"status":"ثبت‌شده"})
-	if _registry != null:
-		_registry.update_citizen_field(_owner_id,"marital_status","متأهل")
-		if not _registry.get_profile(partner).is_empty():
-			_registry.update_citizen_field(partner,"marital_status","متأهل")
+	_registry.update_citizen_field(_owner_id,"marital_status","متأهل")
+	_registry.update_citizen_field(partner,"marital_status","متأهل")
 	_save_state()
-	_set_status("ثبت ازدواج با %s انجام شد و وضعیت تأهل در پرونده شهروندی به‌روزرسانی شد." % partner)
+	_set_status("ثبت ازدواج با %s انجام شد و پرونده هر دو شهروند به‌روزرسانی شد." % partner)
 
 func _show_marriages() -> void:
 	var lines := ["سوابق عقد:"]
@@ -487,6 +494,9 @@ func _assign_role() -> void:
 		return
 	if _owner_id != "PLAYER-001":
 		_set_status("دسترسی رد شد: فقط سازنده می‌تواند نقش تعیین کند.")
+		return
+	if _registry == null or _registry.get_profile(citizen_id).is_empty():
+		_set_status("شهروند انتخاب‌شده در وزارت اطلاعات ثبت نشده است.")
 		return
 	var role_name := _role_picker.get_item_text(_role_picker.selected)
 	var stored_roles: Variant = _assigned_roles.get(citizen_id, [])
@@ -521,36 +531,71 @@ func _request_transfer() -> void:
 	if property_index < 0:
 		_set_status("ابتدا یکی از املاک خودت را از فهرست انتخاب کن.")
 		return
-	var property: Dictionary = _properties[property_index]
-	var previous_owner := String(property.get("owner",""))
-	if previous_owner == target_id:
-		_set_status("این شهروند از قبل مالک این ملک است.")
+	if _ownership == null:
+		_set_status("دفتر رسمی مالکیت در دسترس نیست.")
 		return
-	var history: Array = property.get("history",[])
-	history.append({"day":int(_economy.game_day) if _economy != null else 1,"owner":target_id,"previous_owner":previous_owner,"action":"انتقال مالکیت"})
-	property["owner"] = target_id
-	property["history"] = history
-	_properties[property_index] = property
-	_property_transfers.append({"certificate_id":String(property.get("certificate_id","")),"from":previous_owner,"to":target_id,"day":int(_economy.game_day) if _economy != null else 1})
-	var old_homes: Array = []
-	var old_addresses: Array = []
-	var new_homes: Array = []
-	var new_addresses: Array = []
-	for owned in _properties:
-		var owner_id := String(owned.get("owner",""))
-		if owner_id == previous_owner:
-			old_homes.append(String(owned.get("name","")))
-			old_addresses.append(String(owned.get("address","")))
-		if owner_id == target_id:
-			new_homes.append(String(owned.get("name","")))
-			new_addresses.append(String(owned.get("address","")))
-	_registry.update_citizen_field(previous_owner,"homes",old_homes)
-	_registry.update_citizen_field(previous_owner,"home_addresses",old_addresses)
-	_registry.update_citizen_field(target_id,"homes",new_homes)
-	_registry.update_citizen_field(target_id,"home_addresses",new_addresses)
+	var property: Dictionary = _properties[property_index]
+	var deed_id := String(property.get("ledger_deed_id", ""))
+	if deed_id.is_empty():
+		_set_status("برای این ملک سند رسمی دفتر مالکیت وجود ندارد؛ انتقال متوقف شد.")
+		return
+	var transfer_id: String = _ownership.propose_transfer(deed_id, _owner_id, target_id)
+	if transfer_id.is_empty():
+		_set_status("پیشنهاد انتقال ساخته نشد؛ مالکیت، قفل سند یا پیشنهاد قبلی را بررسی کن.")
+		return
+	_set_status("پیشنهاد انتقال %s برای %s ثبت شد. مالکیت تا تأیید گیرنده تغییر نمی‌کند." % [transfer_id, target_id])
+
+func _accept_transfer_offer() -> void:
+	if _ownership == null:
+		_set_status("دفتر مالکیت در دسترس نیست.")
+		return
+	var transfer_id := _target.text.strip_edges()
+	if transfer_id.is_empty() or not _ownership.accept_transfer(transfer_id, _owner_id):
+		_set_status("تأیید انتقال ناموفق بود؛ کد پیشنهاد یا هویت گیرنده معتبر نیست.")
+		return
+	var offer: Dictionary = _ownership.get_transfer(transfer_id)
+	var deed_id := String(offer.get("deed_id", ""))
+	for i in range(_properties.size()):
+		if String(_properties[i].get("ledger_deed_id", "")) == deed_id:
+			var property: Dictionary = _properties[i]
+			property["owner"] = _owner_id
+			var history: Array = property.get("history", [])
+			history.append({"day": int(_economy.game_day) if _economy != null else 1, "owner": _owner_id, "previous_owner": String(offer.get("from", "")), "action": "انتقال تأییدشده"})
+			property["history"] = history
+			_properties[i] = property
+			break
+	_sync_property_profiles()
 	_save_state()
 	_refresh_property_picker()
-	_set_status("سند %s به %s منتقل شد. تاریخچه انتقال در سوابق مالکیت ثبت شد." % [String(property.get("certificate_id","")),target_id])
+	_set_status("انتقال سند %s تأیید شد و مالکیت به‌روزرسانی شد." % deed_id)
+
+func _reject_transfer_offer() -> void:
+	if _ownership == null:
+		_set_status("دفتر مالکیت در دسترس نیست.")
+		return
+	var transfer_id := _target.text.strip_edges()
+	if transfer_id.is_empty() or not _ownership.reject_transfer(transfer_id, _owner_id):
+		_set_status("رد پیشنهاد انجام نشد؛ کد یا هویت طرفین معتبر نیست.")
+		return
+	_set_status("پیشنهاد انتقال %s رد شد و مالکیت تغییر نکرد." % transfer_id)
+
+func _sync_property_profiles() -> void:
+	if _registry == null:
+		return
+	var owner_ids: Array[String] = [_owner_id]
+	for property in _properties:
+		var owner_id := String(property.get("owner", ""))
+		if not owner_id.is_empty() and not owner_ids.has(owner_id):
+			owner_ids.append(owner_id)
+	for citizen_id in owner_ids:
+		var homes: Array = []
+		var addresses: Array = []
+		for property in _properties:
+			if String(property.get("owner", "")) == citizen_id:
+				homes.append(String(property.get("name", "")))
+				addresses.append(String(property.get("address", "")))
+		_registry.update_citizen_field(citizen_id, "homes", homes)
+		_registry.update_citizen_field(citizen_id, "home_addresses", addresses)
 
 func _place_order() -> void:
 	if not _sim_active or _data_days <= 0:
