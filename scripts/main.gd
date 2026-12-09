@@ -23,6 +23,7 @@ var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
 var vehicle_entry_button: Button
 var vehicle_camera_button: Button
+var phone_hud_button: Button
 
 const VEHICLES := [
 	{"name":"DENA PLUS","kind":"sedan","transmission":"manual","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34)},
@@ -42,9 +43,19 @@ func _process(_delta: float) -> void:
 		player.global_rotation.y = current_vehicle.global_rotation.y
 	if is_instance_valid(vehicle_entry_button) and is_instance_valid(player):
 		if is_instance_valid(current_vehicle):
+			vehicle_entry_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			vehicle_entry_button.offset_left = -190.0
+			vehicle_entry_button.offset_top = 82.0
+			vehicle_entry_button.offset_right = -18.0
+			vehicle_entry_button.offset_bottom = 132.0
 			vehicle_entry_button.visible = true
 			vehicle_entry_button.text = "پیاده شدن"
 		else:
+			vehicle_entry_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+			vehicle_entry_button.offset_left = -176.0
+			vehicle_entry_button.offset_top = -154.0
+			vehicle_entry_button.offset_right = -20.0
+			vehicle_entry_button.offset_bottom = -94.0
 			var nearest_distance := 10.0
 			for car in vehicles:
 				if is_instance_valid(car):
@@ -53,6 +64,8 @@ func _process(_delta: float) -> void:
 			vehicle_entry_button.text = "سوار خودرو"
 	if is_instance_valid(vehicle_camera_button):
 		vehicle_camera_button.visible = is_instance_valid(current_vehicle)
+	if is_instance_valid(phone_hud_button):
+		phone_hud_button.visible = not is_instance_valid(current_vehicle)
 
 func _ready() -> void:
 	if OS.has_feature("mobile"):
@@ -752,20 +765,20 @@ func _build_mobile_controls() -> void:
 	layer.add_child(joystick)
 	joystick.connect("vector_changed", func(value: Vector2): player.set_mobile_direction(value))
 
-	var phone_button := Button.new()
-	phone_button.text = "گوشی"
-	phone_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	phone_button.offset_left = -176.0
-	phone_button.offset_top = -82.0
-	phone_button.offset_right = -20.0
-	phone_button.offset_bottom = -22.0
-	phone_button.custom_minimum_size = Vector2(156.0, 60.0)
-	phone_button.pressed.connect(func():
+	phone_hud_button = Button.new()
+	phone_hud_button.text = "گوشی"
+	phone_hud_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	phone_hud_button.offset_left = -176.0
+	phone_hud_button.offset_top = -82.0
+	phone_hud_button.offset_right = -20.0
+	phone_hud_button.offset_bottom = -22.0
+	phone_hud_button.custom_minimum_size = Vector2(156.0, 60.0)
+	phone_hud_button.pressed.connect(func():
 		var ui_hub := get_node_or_null("UIHub")
 		if ui_hub != null:
 			ui_hub.toggle_phone()
 	)
-	layer.add_child(phone_button)
+	layer.add_child(phone_hud_button)
 
 	vehicle_entry_button = Button.new()
 	vehicle_entry_button.text = "سوار خودرو"
