@@ -13,6 +13,7 @@ const MOBILE_JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
 const OPENCITY_CITY_SCRIPT = preload("res://scripts/opencity_city.gd")
 const OPENCITY_TRAFFIC_SCRIPT = preload("res://scripts/opencity_traffic.gd")
 const BUILDING_INTERACTION_SCRIPT = preload("res://scripts/building_interaction.gd")
+const INDUSTRY_SYSTEM_SCRIPT = preload("res://scripts/industry_system.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_build_economy_system()
 	_build_citizen_registry()
 	_build_city_services()
+	_build_industry_system()
 	_build_building_interaction()
 	_build_npcs()
 	_build_mobile_controls()
@@ -138,6 +140,12 @@ func _build_city_services() -> void:
 	services.name = "CityServices"
 	services.set_script(CITY_SERVICES_SCRIPT)
 	add_child(services)
+
+func _build_industry_system() -> void:
+	var industry := Node.new()
+	industry.name = "IndustrySystem"
+	industry.set_script(INDUSTRY_SYSTEM_SCRIPT)
+	add_child(industry)
 
 func _build_building_interaction() -> void:
 	var interaction := Node.new()
