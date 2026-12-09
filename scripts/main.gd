@@ -623,7 +623,7 @@ func _build_vehicle_showroom() -> void:
 		car.name = String(data.name).replace(" ","_")
 		car.set_meta("vehicle_price", VEHICLE_PRICES[i])
 		car.set_meta("vehicle_asset_path", String(data.get("asset_path", "")))
-		car.set_meta("can_purchase_vehicle", not String(data.get("asset_path", "")).is_empty())
+		car.set_meta("can_purchase_vehicle", not String(data.get("asset_path", "")).is_empty() and ResourceLoader.exists(String(data.get("asset_path", ""))))
 		car.position = Vector3(-16.0 + float(i % 3) * 8.0, 0.0, -72.0 + float(i / 3) * 7.0)
 		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
