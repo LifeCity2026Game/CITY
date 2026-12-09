@@ -408,6 +408,10 @@ func set_creator_authorized(authorized: bool) -> void:
 	# Production must replace this with authenticated server-side role checks.
 	_is_creator = authorized
 
+func open_panel() -> void:
+	_panel.visible = true
+	_refresh_balance()
+
 func _build_economy_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "EconomyUI"
