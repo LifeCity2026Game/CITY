@@ -116,6 +116,7 @@ func _enter_building(building: Node3D) -> void:
 	_button.text = "خروج از ساختمان"
 	_floors.visible = floors > 1
 	_hint.text = "داخل %s" % String(building.get_meta("map_label", building.name))
+	_open_service_panel(building)
 
 func _exit_building() -> void:
 	var building := active_building
@@ -157,3 +158,27 @@ func _update_hint() -> void:
 		_hint.text = "ورودی: %s" % String(nearby_building.get_meta("map_label", nearby_building.name))
 	else:
 		_hint.text = "برای ورود به ساختمان به ورودی نزدیک شو."
+
+func _open_service_panel(building: Node3D) -> void:
+	var label := String(building.get_meta("map_label",building.name))
+	var root := get_parent()
+	if label == "وزارت اطلاعات":
+		var ministry := root.get_node_or_null("CitizenRegistry")
+		if ministry != null:
+			ministry.open_panel()
+	elif label == "ستاد ارتش":
+		var army := root.get_node_or_null("ArmyCommandSystem")
+		if army != null:
+			army.open_panel()
+	elif label.contains("کارخانه") or label.contains("شهرک صنعتی"):
+		var industry := root.get_node_or_null("IndustrySystem")
+		if industry != null:
+			industry.open_panel()
+	elif label.contains("بانک"):
+		var economy := root.get_node_or_null("EconomySystem")
+		if economy != null:
+			economy.open_panel()
+	else:
+		var services := root.get_node_or_null("CityServices")
+		if services != null:
+			services.open_panel()
