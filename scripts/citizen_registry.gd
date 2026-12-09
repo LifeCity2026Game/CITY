@@ -36,6 +36,7 @@ func register_citizen(citizen_id: String, display_name: String, kind: String, jo
 	profile["homes"] = profile.get("homes", [])
 	profile["cars"] = profile.get("cars", [])
 	profile["home_addresses"] = profile.get("home_addresses", [])
+	profile["roles"] = profile.get("roles", [])
 	_profiles[citizen_id] = profile
 	_save_profiles()
 	_refresh_list()
@@ -47,7 +48,7 @@ func register_online_player(player_id: String, display_name: String, job: String
 func update_citizen_field(citizen_id: String, field_name: String, value: Variant) -> bool:
 	if not _profiles.has(citizen_id):
 		return false
-	if not ["job", "marital_status", "homes", "cars", "home_addresses"].has(field_name):
+	if not ["job", "marital_status", "homes", "cars", "home_addresses", "roles"].has(field_name):
 		return false
 	_profiles[citizen_id][field_name] = value
 	_save_profiles()
@@ -167,5 +168,5 @@ func _show_details(citizen_id: String) -> void:
 	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nحساب بانکی: %s\nموجودی: %s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nگردش حساب:\n%s" % [
 		citizen_id, String(p.get("name", "")), String(p.get("kind", "")), String(p.get("job", "")),
 		String(p.get("marital_status", "ثبت‌نشده")), account_id if not account_id.is_empty() else "ندارد",
-		balance_text, str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), transactions_text
+		balance_text, str(p.get("roles", [])), str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), transactions_text
 	]
