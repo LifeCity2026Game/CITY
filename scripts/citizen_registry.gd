@@ -206,14 +206,21 @@ func _show_details(citizen_id: String) -> void:
 			for row in _economy.get_statement(linked_account_id):
 				transaction_lines.append("%s | %s | %s | %s" % [linked_account_id, str(row.get("day", "?")), String(row.get("type", "")), String(row.get("details", ""))])
 	var deed_lines: Array[String] = []
+	var check_lines: Array[String] = []
 	if _ownership != null:
 		for deed in _ownership.get_deeds_for_owner(citizen_id):
-			deed_lines.append("%s | %s | %s" % [String(deed.get("id", "")), String(deed.get("kind", "")), str(deed.get("description", {}))])
+			var deed_status := "باطل" if bool(deed.get("void",false)) else ("در وثیقه" if bool(deed.get("locked",false)) else "معتبر")
+			deed_lines.append("%s | %s | %s | %s" % [String(deed.get("id", "")), String(deed.get("kind", "")), deed_status, str(deed.get("description", {}))])
+	if _economy != null:
+		for linked_account_id in account_ids:
+			for check in _economy.get_checks_for_account(linked_account_id):
+				check_lines.append("%s | مبلغ %d | مصرف %d | مانده %d | سررسید روز %d | %s | موارد: %s" % [String(check.get("id","")),int(check.get("amount",0)),int(check.get("used_amount",0)),int(check.get("remaining_amount",0)),int(check.get("due_day",0)),String(check.get("status","")),str(check.get("uses",[]))])
 	var accounts_text := "\n".join(account_lines) if not account_lines.is_empty() else "حساب ثبت نشده"
 	var transactions_text := "\n".join(transaction_lines) if not transaction_lines.is_empty() else "گردش حساب ثبت نشده"
 	var deeds_text := "\n".join(deed_lines) if not deed_lines.is_empty() else "سندی در دفتر مالکیت ثبت نشده"
-	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nنقش‌ها: %s\nسهام: %s\nشماره‌های تلفن: %s\n\nحساب‌ها و موجودی‌ها:\n%s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nاسناد دفتر مالکیت:\n%s\n\nگردش حساب:\n%s" % [
+	var checks_text := "\n".join(check_lines) if not check_lines.is_empty() else "چکی صادر نشده"
+	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nنقش‌ها: %s\nسهام: %s\nشماره‌های تلفن: %s\n\nحساب‌ها و موجودی‌ها:\n%s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nاسناد دفتر مالکیت:\n%s\n\nگردش حساب:\n%s\n\nچک‌های صادرشده:\n%s" % [
 		citizen_id, String(p.get("name", "")), String(p.get("kind", "")), String(p.get("job", "")),
 		String(p.get("marital_status", "ثبت‌نشده")), str(p.get("roles", [])), str(p.get("shares", [])), str(p.get("phone_numbers", [])), accounts_text,
-		str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), deeds_text, transactions_text
+		str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), deeds_text, transactions_text, checks_text
 	]
