@@ -4,13 +4,13 @@ class_name LifeCityIndustrySystem
 const SAVE_PATH := "user://lifecity_industries.cfg"
 const TOTAL_SHARES := 1000
 const FACTORIES := [
-	{"id":"clothing","name":"پوشاک","product":"لباس","investment_price":1000,"management_price":40000000},
-	{"id":"food","name":"مواد غذایی","product":"مواد غذایی","investment_price":1500,"management_price":60000000},
-	{"id":"appliances","name":"لوازم خانگی","product":"لوازم خانگی","investment_price":2000,"management_price":4000000},
-	{"id":"digital","name":"دیجیتال","product":"کالای دیجیتال","investment_price":3000,"management_price":6000000},
-	{"id":"construction","name":"ساختمان","product":"مصالح و خدمات ساخت‌وساز","investment_price":4000,"management_price":400000},
-	{"id":"automotive","name":"خودروسازی","product":"قطعات خودرو","investment_price":6000,"management_price":600000},
-	{"id":"defense","name":"صنایع دفاعی","product":"تجهیزات پشتیبانی","investment_price":7000,"management_price":700000}
+	{"id":"clothing","name":"پوشاک","product":"لباس","investment_price":1000,"management_price":100000,"purchase_price":2000000,"target_daily_profit":800},
+	{"id":"food","name":"مواد غذایی","product":"مواد غذایی و کشاورزی","investment_price":1500,"management_price":150000,"purchase_price":3000000,"target_daily_profit":1000},
+	{"id":"appliances","name":"لوازم خانگی","product":"لوازم خانگی","investment_price":2000,"management_price":200000,"purchase_price":4000000,"target_daily_profit":1500},
+	{"id":"digital","name":"دیجیتال","product":"کالای دیجیتال","investment_price":3000,"management_price":300000,"purchase_price":6000000,"target_daily_profit":2000},
+	{"id":"construction","name":"ساختمان و مصالح","product":"مصالح و خدمات ساخت‌وساز","investment_price":4000,"management_price":400000,"purchase_price":3500000,"target_daily_profit":0},
+	{"id":"automotive","name":"خودروسازی","product":"قطعات خودرو","investment_price":6000,"management_price":600000,"purchase_price":12000000,"target_daily_profit":3000},
+	{"id":"defense","name":"صنایع دفاعی","product":"تجهیزات پشتیبانی خیالی","investment_price":7000,"management_price":700000,"purchase_price":15000000,"target_daily_profit":0}
 ]
 
 var _economy: Node
