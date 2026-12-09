@@ -154,11 +154,11 @@ func register_npc_account(npc_name: String, npc_index: int) -> String:
 	_record("افتتاح حساب NPC", account_id, STARTING_BALANCE, "حساب شهروند غیرقابل‌ورود برای بازیکن")
 	return account_id
 
-func _has_central_bank_access() -> bool:
-	if _is_creator:
+func _has_central_bank_access(actor_id: String = "PLAYER-001") -> bool:
+	if actor_id == "PLAYER-001" and _is_creator:
 		return true
 	var services := get_parent().get_node_or_null("CityServices")
-	return services != null and services.has_role("PLAYER-001", "مدیر بانک مرکزی")
+	return services != null and services.has_role(actor_id, "مدیر بانک مرکزی")
 
 func central_bank_adjust_balance(account_id: String, amount: int, reason: String) -> bool:
 	if not _has_central_bank_access() or not _accounts.has(account_id) or amount == 0:
@@ -418,8 +418,8 @@ func _release_completed_bonds() -> void:
 			_record("رفع وثیقه سند", String(record.get("issuer", "")), 0, deed_id)
 	_save_state()
 
-func pardon_prisoner(issuer_id: String) -> bool:
-	if not _is_creator or issuer_id.is_empty():
+func pardon_prisoner(issuer_id: String, actor_id: String = "PLAYER-001") -> bool:
+	if not _has_central_bank_access(actor_id) or issuer_id.is_empty():
 		return false
 	var changed := false
 	for i in range(prison_records.size()):
@@ -427,12 +427,17 @@ func pardon_prisoner(issuer_id: String) -> bool:
 		if String(record.get("issuer", "")) == issuer_id and String(record.get("status", "")) != "آزاد":
 			record["status"] = "آزاد"
 			record["release_reason"] = "بخشودگی سازنده"
-			record["released_by"] = "PLAYER-001"
+			record["released_by"] = actor_id
+			var bail_deed_id := String(record.get("bail_deed_id",""))
+			if not bail_deed_id.is_empty():
+				var ownership := get_parent().get_node_or_null("OwnershipRegistry")
+				if ownership != null and bool(ownership.get_deed(bail_deed_id).get("locked",false)):
+					ownership.set_deed_locked(bail_deed_id,false,actor_id,"بخشودگی و رفع وثیقه")
 			prison_records[i] = record
 			changed = true
 	if changed:
 		_release_completed_bonds()
-		_record("بخشودگی زندان", issuer_id, 0, "حکم با مجوز سازنده بخشوده شد")
+		_record("بخشودگی زندان", issuer_id, 0, "حکم با مجوز %s بخشوده شد" % actor_id)
 		_save_state()
 	return changed
 
@@ -496,7 +501,7 @@ func request_loan(account_id: String, amount: int, pin: String, duration_days: i
 	if not _accounts.has(account_id) or not _verify_pin(account_id, pin) or amount < 1000 or amount > 100000 or duration_days < 1 or duration_days > 30:
 		return ""
 	for loan in loan_records:
-		if String(loan.get("account","")) == account_id and String(loan.get("status","")) in ["در انتظار بررسی","فعال"]:
+		if String(loan.get("account","")) == account_id and String(loan.get("status","")) in ["در انتظار بررسی","فعال","سررسیدگذشته"]:
 			return ""
 	var loan_id := "LOAN-%06d" % (randi() % 1000000)
 	while _find_loan(loan_id) >= 0:
@@ -816,10 +821,7 @@ func _ui_extend_sentence() -> void:
 
 func _ui_pardon_prisoner() -> void:
 	var citizen_id := _target_input.text.strip_edges()
-	if not _is_creator:
-		_set_status("دسترسی رد شد: مجوز معتبر سازنده هنوز از احراز هویت امن دریافت نشده است.")
-		return
-	_set_status("حکم بخشوده شد." if pardon_prisoner(citizen_id) else "حکم فعالی برای این شناسه پیدا نشد.")
+	_set_status("حکم بخشوده شد." if pardon_prisoner(citizen_id, "PLAYER-001") else "حکم فعالی برای این شناسه پیدا نشد یا مجوز بانک مرکزی معتبر نیست.")
 
 func _ui_deposit() -> void:
 	var amount := _input_amount()
