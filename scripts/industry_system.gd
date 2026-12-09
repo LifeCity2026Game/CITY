@@ -33,6 +33,8 @@ func _ready() -> void:
 	_registry = get_parent().get_node_or_null("CitizenRegistry")
 	_ownership = get_parent().get_node_or_null("OwnershipRegistry")
 	_load_state()
+	if _ownership != null:
+		_ownership.transfer_completed.connect(_on_deed_transfer_completed)
 	for factory in FACTORIES:
 		var id := String(factory.id)
 		if not _factories.has(id):
@@ -74,6 +76,50 @@ func _save_state() -> void:
 	cfg.set_value("industry","last_day",_last_day)
 	cfg.set_value("industry","share_deeds",_share_deeds)
 	cfg.save(SAVE_PATH)
+
+func _on_deed_transfer_completed(_transfer_id: String, deed_id: String, from_id: String, to_id: String) -> void:
+	if _ownership == null:
+		return
+	var deed: Dictionary = _ownership.get_deed(deed_id)
+	if String(deed.get("kind","")) != "share":
+		return
+	var description: Dictionary = deed.get("description",{})
+	var factory_id := String(description.get("factory_id",""))
+	var share_type := String(description.get("share_type",""))
+	var quantity := int(description.get("quantity",0))
+	if not _holdings.has(factory_id) or not ["investment","management"].has(share_type) or quantity <= 0:
+		return
+	var holdings: Dictionary = _holdings[factory_id]
+	var category: Dictionary = holdings[share_type]
+	var from_quantity := int(category.get(from_id,0))
+	if from_quantity < quantity:
+		push_error("Share registry mismatch")
+		return
+	if from_quantity == quantity:
+		category.erase(from_id)
+	else:
+		category[from_id] = from_quantity - quantity
+	category[to_id] = int(category.get(to_id,0)) + quantity
+	holdings[share_type] = category
+	_holdings[factory_id] = holdings
+	var by_type: Dictionary = _share_deeds[factory_id]
+	var old_entries: Array = by_type[share_type].get(from_id, [])
+	var kept: Array = []
+	for entry in old_entries:
+		if String(entry.get("id","")) != deed_id:
+			kept.append(entry)
+	if kept.is_empty():
+		by_type[share_type].erase(from_id)
+	else:
+		by_type[share_type][from_id] = kept
+	var new_entries: Array = by_type[share_type].get(to_id, [])
+	new_entries.append({"id":deed_id,"quantity":quantity})
+	by_type[share_type][to_id] = new_entries
+	_share_deeds[factory_id] = by_type
+	_sync_share_profile(from_id)
+	_sync_share_profile(to_id)
+	_save_state()
+	_refresh_status("انتقال سهم در دفتر بورس ثبت شد.")
 
 func _produce_for_day(day_number: int) -> void:
 	for factory in FACTORIES:
