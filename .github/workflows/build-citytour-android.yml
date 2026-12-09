@@ -55,7 +55,11 @@ jobs:
         working-directory: mobile-app
         run: npx cap sync android
 
-      - name: Enable immersive fullscreen\n        working-directory: mobile-app\n        run: node patch-android.mjs\n\n      - name: Build debug APK
+      - name: Enable immersive fullscreen
+        working-directory: mobile-app
+        run: node patch-android.mjs
+
+      - name: Build debug APK
         working-directory: mobile-app/android
         run: |
           chmod +x gradlew
