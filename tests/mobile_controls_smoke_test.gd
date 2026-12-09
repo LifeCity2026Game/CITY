@@ -59,7 +59,7 @@ func _run_checks() -> void:
 		_fail("Player could not exit the building")
 		return
 
-	var check_id := economy.issue_check("PLAYER-001", 1000, "1234", 1, "آزمون خرید")
+	var check_id: String = String(economy.issue_check("PLAYER-001", 1000, "1234", 1, "آزمون خرید"))
 	if check_id.is_empty():
 		_fail("Cheque issuance failed")
 		return
@@ -87,7 +87,7 @@ func _run_checks() -> void:
 	var day_before := int(economy.game_day)
 	economy.advance_game_day()
 	await process_frame
-	var report := industry.get_factory_report("clothing")
+	var report: Dictionary = industry.get_factory_report("clothing")
 	if int(report.get("stock",0)) < 50 or int(economy.game_day) <= day_before:
 		_fail("Factory daily production did not update inventory")
 		return
