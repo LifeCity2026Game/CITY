@@ -613,14 +613,6 @@ func _build_mobile_controls() -> void:
 	layer.add_child(joystick)
 	joystick.connect("vector_changed", func(value: Vector2): player.set_mobile_direction(value))
 
-	var enter_button := Button.new()
-	enter_button.text = "سوار / پیاده شدن"
-	enter_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	enter_button.position = Vector2(-190, -74)
-	enter_button.size = Vector2(176, 52)
-	enter_button.pressed.connect(_toggle_vehicle_entry)
-	layer.add_child(enter_button)
-
 	var ministry_button := Button.new()
 	ministry_button.text = "وزارت اطلاعات"
 	ministry_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
