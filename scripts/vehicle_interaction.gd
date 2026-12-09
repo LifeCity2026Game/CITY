@@ -13,6 +13,7 @@ signal headlights_state_changed(is_on: bool)
 @export var trunk_pivot: Node3D
 @export var window_nodes: Dictionary = {}
 @export var headlight_nodes: Array[SpotLight3D] = []
+@export var wiper_nodes: Array[Node3D] = []
 @export var cabin_fan: Node3D
 @export var steering_wheel: Node3D
 @export var driver_arm_left: Node3D
@@ -43,6 +44,8 @@ var _driver_active := false
 var _throttle := false
 var _brake := false
 var _parking_brake := false
+var _wipers_on := false
+var _wiper_phase := 0.0
 var _steer := 0.0
 var _clutch_pressed := true
 var _gear := 1
@@ -82,6 +85,14 @@ func toggle_headlights() -> void:
 			light.visible = headlights_on
 	headlights_state_changed.emit(headlights_on)
 	_emit_climate()
+
+func toggle_wipers() -> void:
+	_wipers_on = not _wipers_on
+	if not _wipers_on:
+		for wiper in wiper_nodes:
+			if is_instance_valid(wiper):
+				var tween := create_tween()
+				tween.tween_property(wiper, "rotation:z", 0.0, 0.2)
 
 func toggle_door(door_name: String) -> void:
 	var pivot := door_pivots.get(door_name) as Node3D
@@ -207,6 +218,12 @@ func _process(delta: float) -> void:
 	if _driver_active and absf(_vehicle_speed) > 0.05:
 		rotate_y(-_steer * delta * 0.75 * clampf(absf(_vehicle_speed) / 5.0, 0.25, 1.0) * signf(_vehicle_speed))
 		translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
+	if _wipers_on:
+		_wiper_phase += delta * 4.0
+		for index in range(wiper_nodes.size()):
+			var wiper := wiper_nodes[index]
+			if is_instance_valid(wiper):
+				wiper.rotation.z = sin(_wiper_phase + float(index) * 0.12) * 0.48
 	var target_temperature := AMBIENT_CABIN_TEMPERATURE
 	if engine_running and climate_mode in ["cool", "heat"] and fan_level > 0:
 		target_temperature = temperature_c
@@ -285,7 +302,8 @@ func _create_touch_panel() -> void:
 	column.add_child(_climate_label)
 	_add_button_row(column, [
 		["استارت / خاموش", func(): toggle_engine()],
-		["چراغ جلو", func(): toggle_headlights()]
+		["چراغ جلو", func(): toggle_headlights()],
+		["برف‌پاک‌کن", func(): toggle_wipers()]
 	])
 	_add_button_row(column, [
 		["در جلو چپ", func(): toggle_door("frontL")],
