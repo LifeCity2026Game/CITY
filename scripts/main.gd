@@ -86,7 +86,7 @@ func _build_opencity_world() -> void:
 	traffic.set_script(OPENCITY_TRAFFIC_SCRIPT)
 	add_child(traffic)
 
-	# Civic district reserved in the OpenCity grid. The Army HQ has ten traversable floors.
+	# Civic district reserved in the OpenCity grid. The Army HQ has a ten-level shell; stair/elevator traversal is still pending.
 	var civic_buildings := [
 		["بانک مرکزی", Vector3(-92, 4, -92), Color(0.72, 0.61, 0.25), 17.0, 8.0, 13.0],
 		["بانک شهر", Vector3(-46, 4, -92), Color(0.2, 0.48, 0.76), 17.0, 8.0, 13.0],
