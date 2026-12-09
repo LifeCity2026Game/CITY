@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
 		var order: Dictionary = _orders[i]
 		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
 			order["status"] = "تحویل‌شده"
-			_delivered_inventory.append({"item":String(order.get("item", "سفارش")),"category":String(order.get("category","")),"day":int(_economy.game_day)})
+			_delivered_inventory.append({"order_id":String(order.get("id","")),"item":String(order.get("item", "سفارش")),"category":String(order.get("category","")),"day":int(_economy.game_day)})
 			_orders[i] = order
 			changed = true
 	if changed:
@@ -426,7 +426,7 @@ func _confiscate_check_purchases(check_id: String) -> void:
 					if String(_orders[order_index].get("id","")) == order_id:
 						_orders[order_index]["status"] = "مصادره‌شده به علت چک برگشتی"
 				for inventory_index in range(_delivered_inventory.size()-1,-1,-1):
-					if String(_delivered_inventory[inventory_index].get("item","")) == String(metadata.get("item","")):
+					if String(_delivered_inventory[inventory_index].get("order_id","")) == order_id:
 						_delivered_inventory.remove_at(inventory_index)
 						break
 				if industry != null:
