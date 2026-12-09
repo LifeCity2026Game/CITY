@@ -17,6 +17,7 @@ const BUILDING_INTERACTION_SCRIPT = preload("res://scripts/building_interaction.
 const INDUSTRY_SYSTEM_SCRIPT = preload("res://scripts/industry_system.gd")
 const MULTIPLAYER_ROOM_SCRIPT = preload("res://scripts/multiplayer_room.gd")
 const CREATOR_PANEL_SCRIPT = preload("res://scripts/creator_panel.gd")
+const UI_HUB_SCRIPT = preload("res://scripts/ui_hub.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
@@ -54,6 +55,7 @@ func _ready() -> void:
 	_build_city_command_map()
 	_build_multiplayer_room()
 	_build_creator_panel()
+	_build_ui_hub()
 
 
 func _build_opencity_world() -> void:
@@ -171,6 +173,12 @@ func _build_multiplayer_room() -> void:
 	room.name = "MultiplayerRoom"
 	room.set_script(MULTIPLAYER_ROOM_SCRIPT)
 	add_child(room)
+
+func _build_ui_hub() -> void:
+	var ui_hub := Node.new()
+	ui_hub.name = "UIHub"
+	ui_hub.set_script(UI_HUB_SCRIPT)
+	add_child(ui_hub)
 
 func _build_building_interaction() -> void:
 	var interaction := Node.new()
@@ -636,17 +644,20 @@ func _build_mobile_controls() -> void:
 	layer.add_child(joystick)
 	joystick.connect("vector_changed", func(value: Vector2): player.set_mobile_direction(value))
 
-	var ministry_button := Button.new()
-	ministry_button.text = "وزارت اطلاعات"
-	ministry_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	ministry_button.position = Vector2(18, 18)
-	ministry_button.size = Vector2(150, 44)
-	ministry_button.pressed.connect(func():
-		var registry := get_node_or_null("CitizenRegistry")
-		if registry != null:
-			registry.toggle_panel()
+	var phone_button := Button.new()
+	phone_button.text = "گوشی"
+	phone_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	phone_button.offset_left = -176.0
+	phone_button.offset_top = -82.0
+	phone_button.offset_right = -20.0
+	phone_button.offset_bottom = -22.0
+	phone_button.custom_minimum_size = Vector2(156.0, 60.0)
+	phone_button.pressed.connect(func():
+		var ui_hub := get_node_or_null("UIHub")
+		if ui_hub != null:
+			ui_hub.toggle_phone()
 	)
-	layer.add_child(ministry_button)
+	layer.add_child(phone_button)
 
 
 func _toggle_vehicle_entry() -> void:
