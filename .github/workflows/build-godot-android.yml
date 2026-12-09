@@ -27,7 +27,7 @@ jobs:
       - name: Install Java and system dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends openjdk-17-jdk-headless fontconfig unzip wget
+          apt-get install -y --no-install-recommends openjdk-17-jdk-headless fontconfig unzip wget curl
           echo "JAVA_HOME=$(dirname $(dirname $(readlink -f $(command -v javac))))" >> "$GITHUB_ENV"
           echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
 
