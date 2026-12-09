@@ -347,14 +347,17 @@ func _assign_role() -> void:
 	if citizen_id.is_empty() or _role_picker == null:
 		_set_status("شناسه شهروند را وارد و یک نقش انتخاب کن.")
 		return
-	if citizen_id != _owner_id:
-		_set_status("در نسخه محلی آزمایشی فقط سازنده PLAYER-001 مجاز به انتصاب نقش است.")
+	if _owner_id != "PLAYER-001":
+		_set_status("دسترسی رد شد: فقط سازنده می‌تواند نقش تعیین کند.")
 		return
 	var role_name := _role_picker.get_item_text(_role_picker.selected)
-	var roles: Array = _assigned_roles.get(citizen_id, [])
+	var stored_roles: Variant = _assigned_roles.get(citizen_id, [])
+	var roles: Array = stored_roles if stored_roles is Array else []
 	if not roles.has(role_name):
 		roles.append(role_name)
 	_assigned_roles[citizen_id] = roles
+	if _registry != null:
+		_registry.update_citizen_field(citizen_id, "roles", roles)
 	_save_state()
 	_set_status("نقش «%s» به %s افزوده شد. چند نقش برای یک شهروند پشتیبانی می‌شود." % [role_name,citizen_id])
 
