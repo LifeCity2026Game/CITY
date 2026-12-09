@@ -377,8 +377,9 @@ func _add_service(label_text: String, pos: Vector3, color: Color, width: float =
 	add_child(label)
 
 func _build_interior_building(building: Node3D, width: float, height: float, depth: float, wall_color: Color) -> void:
-	# The front is deliberately glazed and the interior is built as real 3D geometry.
+	# Real walkable interior with a stairwell, visible stair treads and a continuous ramp collider.
 	var floors := maxi(1, int(floor(height / 3.4)))
+	var floor_height := height / float(floors)
 	var wall := _material(wall_color.darkened(0.18), 0.05, 0.82)
 	var floor_mat := _material(Color(0.48, 0.47, 0.43), 0.0, 0.9)
 	var glass := StandardMaterial3D.new()
@@ -387,19 +388,39 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var frame := _material(Color(0.16, 0.19, 0.22), 0.55, 0.35)
-	# Rear and side walls leave the front open behind transparent glazing.
+
 	_add_box(building, "Rear wall", Vector3(0, 0, -depth * 0.5), Vector3(width, height, 0.28), wall, true)
 	_add_box(building, "Left wall", Vector3(-width * 0.5, 0, 0), Vector3(0.28, height, depth), wall, true)
 	_add_box(building, "Right wall", Vector3(width * 0.5, 0, 0), Vector3(0.28, height, depth), wall, true)
 	_add_box(building, "Roof", Vector3(0, height * 0.5, 0), Vector3(width, 0.28, depth), wall, true)
 	_add_box(building, "Foundation", Vector3(0, -height * 0.5, 0), Vector3(width, 0.3, depth), wall, true)
-	# Floor slabs and visible furniture on every level.
+
+	var stair_x := -width * 0.32
+	var stair_width := 2.35
+	var stair_half_clearance := 1.48
+	var stair_run := minf(depth - 1.8, 6.2)
+	var stair_count := 0
+
 	for level in range(floors):
-		var y := -height * 0.5 + 0.22 + float(level) * (height / float(floors))
-		_add_box(building, "Interior floor %d" % level, Vector3(0, y, 0), Vector3(width - 0.5, 0.12, depth - 0.5), floor_mat, true)
+		var y := -height * 0.5 + 0.22 + float(level) * floor_height
+		if level == 0:
+			_add_box(building, "Interior floor %d" % level, Vector3(0, y, 0), Vector3(width - 0.5, 0.12, depth - 0.5), floor_mat, true)
+		else:
+			# Leave a full-height stairwell opening so the upper flight meets the landing.
+			var left_edge := -width * 0.5 + 0.25
+			var right_edge := width * 0.5 - 0.25
+			var left_end := stair_x - stair_half_clearance
+			var right_start := stair_x + stair_half_clearance
+			var left_width := left_end - left_edge
+			var right_width := right_edge - right_start
+			if left_width > 0.35:
+				_add_box(building, "Interior floor %d left" % level, Vector3((left_edge + left_end) * 0.5, y, 0), Vector3(left_width, 0.12, depth - 0.5), floor_mat, true)
+			if right_width > 0.35:
+				_add_box(building, "Interior floor %d right" % level, Vector3((right_start + right_edge) * 0.5, y, 0), Vector3(right_width, 0.12, depth - 0.5), floor_mat, true)
+
 		var desk_color := _material(Color(0.32, 0.19, 0.11), 0.0, 0.72)
 		var desk_y := y + 0.48
-		_add_box(building, "Interior desk %d" % level, Vector3(-width * 0.2, desk_y, -0.15), Vector3(minf(2.2, width * 0.25), 0.12, 0.85), desk_color, false)
+		_add_box(building, "Interior desk %d" % level, Vector3(width * 0.12, desk_y, -0.15), Vector3(minf(2.2, width * 0.22), 0.12, 0.85), desk_color, false)
 		_add_box(building, "Interior counter %d" % level, Vector3(width * 0.22, desk_y, -0.8), Vector3(minf(1.7, width * 0.2), 0.85, 0.12), wall, false)
 		_add_box(building, "Interior cabinet %d" % level, Vector3(width * 0.28, y + 0.75, depth * 0.22), Vector3(0.55, 1.0, 0.42), frame, false)
 		var lamp := OmniLight3D.new()
@@ -411,8 +432,42 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 		lamp.shadow_enabled = false
 		building.add_child(lamp)
 		if level > 0:
-			_add_box(building, "Partition %d" % level, Vector3(0, y + 1.1, -depth * 0.18), Vector3(width * 0.48, 2.2, 0.12), wall, false)
-	# Hinged entrance door with a matching collision body. The interaction controller animates this pivot.
+			_add_box(building, "Partition %d" % level, Vector3(width * 0.12, y + 1.1, -depth * 0.18), Vector3(width * 0.3, 2.2, 0.12), wall, false)
+
+	# Alternate the stair direction on each storey, creating connected switchback flights.
+	for level in range(floors - 1):
+		var base_y := -height * 0.5 + 0.28 + float(level) * floor_height
+		var rise := floor_height
+		var count := maxi(16, ceili(rise / 0.18))
+		stair_count += count
+		var tread := stair_run / float(count)
+		var direction := 1.0 if level % 2 == 0 else -1.0
+		var start_z := -stair_run * 0.5 if direction > 0.0 else stair_run * 0.5
+		var slope := atan(rise / stair_run)
+		var ramp := StaticBody3D.new()
+		ramp.name = "StairRamp_%d" % level
+		ramp.position = Vector3(stair_x, base_y + rise * 0.5, 0)
+		ramp.rotation.x = -slope if direction > 0.0 else slope
+		building.add_child(ramp)
+		var ramp_collision := CollisionShape3D.new()
+		var ramp_shape := BoxShape3D.new()
+		ramp_shape.size = Vector3(stair_width, 0.22, stair_run + 0.12)
+		ramp_collision.shape = ramp_shape
+		ramp.add_child(ramp_collision)
+
+		for step_index in range(count):
+			var step := MeshInstance3D.new()
+			step.name = "StairTread_%d_%d" % [level, step_index]
+			var step_mesh := BoxMesh.new()
+			step_mesh.size = Vector3(stair_width, 0.13, tread + 0.035)
+			step.mesh = step_mesh
+			step.material_override = frame
+			var step_y := base_y + rise * float(step_index + 1) / float(count) - 0.065
+			var step_z := start_z + direction * (float(step_index) + 0.5) * tread
+			step.position = Vector3(stair_x, step_y, step_z)
+			building.add_child(step)
+
+	# Hinged entrance door; proximity to the entrance opens it automatically.
 	var door_pivot := Node3D.new()
 	door_pivot.name = "DoorPivot"
 	door_pivot.position = Vector3(-1.05, -height * 0.5 + 1.35, depth * 0.5 - 0.12)
@@ -433,6 +488,7 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 	door_shape.size = Vector3(2.1, 2.7, 0.14)
 	door_collision.shape = door_shape
 	door_body.add_child(door_collision)
+
 	var canopy := MeshInstance3D.new()
 	var canopy_mesh := BoxMesh.new()
 	canopy_mesh.size = Vector3(4.0, 0.22, 1.4)
@@ -440,8 +496,9 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 	canopy.material_override = frame
 	canopy.position = Vector3(0, -height * 0.5 + 2.85, depth * 0.5 + 0.35)
 	building.add_child(canopy)
+
 	if building.name == "ستاد ارتش":
-		var branch_names := ["فرماندهی کل","نیروی زمینی","نیروی هوایی","نیروی دریایی","نیروی فضایی","گارد ملی","گارد ساحلی","تفنگداران دریایی"]
+		var branch_names := ["فرماندهی کل", "نیروی زمینی", "نیروی هوایی", "نیروی دریایی", "نیروی فضایی", "گارد ملی", "گارد ساحلی", "تفنگداران دریایی"]
 		for branch_index in range(branch_names.size()):
 			var branch_label := Label3D.new()
 			branch_label.name = "ArmyBranch_%d" % branch_index
@@ -450,9 +507,9 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 			branch_label.modulate = Color(0.95, 0.9, 0.62)
 			branch_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			var branch_floor := mini(branch_index, floors - 1)
-			branch_label.position = Vector3(0, -height * 0.5 + 0.28 + float(branch_floor) * (height / float(floors)) + 2.4, -depth * 0.12)
+			branch_label.position = Vector3(width * 0.12, -height * 0.5 + 0.28 + float(branch_floor) * floor_height + 2.4, -depth * 0.12)
 			building.add_child(branch_label)
-	# Transparent front facade: rooms and furniture remain visible from outside.
+
 	var front := MeshInstance3D.new()
 	front.name = "TransparentFrontFacade"
 	var front_mesh := BoxMesh.new()
@@ -464,7 +521,7 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 	for x in [-width * 0.5 + 0.16, 0.0, width * 0.5 - 0.16]:
 		_add_box(building, "Facade frame", Vector3(x, 0, depth * 0.5 + 0.02), Vector3(0.12, height, 0.16), frame, false)
 	for level in range(floors + 1):
-		var yline := -height * 0.5 + float(level) * (height / float(floors))
+		var yline := -height * 0.5 + float(level) * floor_height
 		_add_box(building, "Facade floor mullion", Vector3(0, yline, depth * 0.5 + 0.025), Vector3(width, 0.10, 0.16), frame, false)
 	_add_box(building, "Roof trim", Vector3(0, height * 0.5 + 0.12, 0), Vector3(width + 0.3, 0.22, depth + 0.3), frame, false)
 
