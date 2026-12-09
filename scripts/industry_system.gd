@@ -44,6 +44,7 @@ func _ready() -> void:
 		if not _share_deeds.has(id):
 			_share_deeds[id] = {"investment":{},"management":{}}
 		var state: Dictionary = _factories[id]
+		state["warehouse_capacity"] = int(state.get("warehouse_capacity",1000))
 		state["raw_materials"] = int(state.get("raw_materials",0))
 		state["units_sold"] = int(state.get("units_sold",0))
 		state["investment_price_current"] = int(state.get("investment_price_current",factory.investment_price))
@@ -127,7 +128,7 @@ func _produce_for_day(day_number: int) -> void:
 		var state: Dictionary = _factories[id]
 		if bool(state.get("production_enabled",false)):
 			var available_materials := int(state.get("raw_materials",0))
-			var output := mini(50, available_materials * 10)
+			var output := mini(mini(50, available_materials * 10), maxi(0, int(state.get("warehouse_capacity",1000)) - int(state.get("stock",0))))
 			if output > 0:
 				state["raw_materials"] = available_materials - int(ceil(float(output) / 10.0))
 				state["stock"] = int(state.get("stock",0)) + output
@@ -176,6 +177,15 @@ func has_stock_for_shop_item(item_name: String, category: String) -> bool:
 	if not _factories.has(factory_id):
 		return false
 	return int(_factories[factory_id].get("stock",0)) > 0
+
+func return_shop_stock(item_name: String, category: String) -> void:
+	var factory_id := _factory_for_category(category)
+	if factory_id.is_empty() or not _factories.has(factory_id):
+		return
+	var state: Dictionary = _factories[factory_id]
+	state["stock"] = mini(int(state.get("warehouse_capacity",1000)),int(state.get("stock",0))+1)
+	_factories[factory_id] = state
+	_save_state()
 
 func consume_shop_stock(item_name: String, category: String, buyer_id: String, sale_price: int) -> bool:
 	var factory_id := _factory_for_category(category)
@@ -249,6 +259,19 @@ func buy_shares(factory_id: String, share_type: String, quantity: int, buyer_id:
 	_refresh_status("خرید %d سهم %s از کارخانه %s ثبت شد." % [quantity,share_type,String(factory.name)])
 	return true
 
+func _can_sell_share_quantity(factory_id: String, share_type: String, citizen_id: String, quantity: int) -> bool:
+	if not _share_deeds.has(factory_id):
+		return true
+	var by_type: Dictionary = _share_deeds[factory_id]
+	var deeds: Array = by_type[share_type].get(citizen_id, [])
+	var available := 0
+	for entry in deeds:
+		var deed_id := String(entry.get("id",""))
+		var deed: Dictionary = _ownership.get_deed(deed_id) if _ownership != null else {}
+		if not bool(deed.get("locked",false)) and not bool(deed.get("void",false)):
+			available += int(entry.get("quantity",0))
+	return available >= quantity
+
 func sell_shares(factory_id: String, share_type: String, quantity: int, seller_id: String, pin: String) -> bool:
 	var factory := _find_factory(factory_id)
 	if factory.is_empty() or not ["investment","management"].has(share_type) or quantity <= 0:
@@ -256,7 +279,7 @@ func sell_shares(factory_id: String, share_type: String, quantity: int, seller_i
 	var holdings: Dictionary = _holdings[factory_id]
 	var category: Dictionary = holdings[share_type]
 	var owned := int(category.get(seller_id,0))
-	if quantity > owned:
+	if quantity > owned or not _can_sell_share_quantity(factory_id, share_type, seller_id, quantity):
 		return false
 	var current_investment_price := int(_factories[factory_id].get("investment_price_current", factory.investment_price))
 	var unit_price := current_investment_price if share_type == "investment" else current_investment_price * 100
@@ -372,6 +395,7 @@ func get_factory_report(factory_id: String) -> Dictionary:
 		"product":factory.product,
 		"stock":int(state.get("stock",0)),
 		"raw_materials":int(state.get("raw_materials",0)),
+		"warehouse_capacity":int(state.get("warehouse_capacity",1000)),
 		"units_sold":int(state.get("units_sold",0)),
 		"price_history":state.get("price_history",[]).duplicate(true),
 		"production_enabled":bool(state.get("production_enabled",false)),
