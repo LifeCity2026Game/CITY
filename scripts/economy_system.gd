@@ -433,6 +433,7 @@ func pardon_prisoner(issuer_id: String, actor_id: String = "PLAYER-001") -> bool
 				var ownership := get_parent().get_node_or_null("OwnershipRegistry")
 				if ownership != null and bool(ownership.get_deed(bail_deed_id).get("locked",false)):
 					ownership.set_deed_locked(bail_deed_id,false,actor_id,"بخشودگی و رفع وثیقه")
+				record["bail_deed_locked"] = false
 			prison_records[i] = record
 			changed = true
 	if changed:
