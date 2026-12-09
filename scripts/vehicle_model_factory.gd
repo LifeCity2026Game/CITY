@@ -22,6 +22,8 @@ static func build(root: Node3D, data: Dictionary) -> void:
 	_build_wheels(root, length, width, kind, dark, chrome, paint)
 	_build_exterior_details(root, length, width, kind, paint, dark, chrome, lamp, red_lamp, profile)
 	_build_interior(root, length, width, kind, cabin_trim, chrome)
+	if kind == "sedan":
+		_build_dena_plus_details(root, length, width, paint, dark, chrome, lamp, red_lamp)
 	root.set_meta("vehicle_model_kind", kind)
 	root.set_meta("vehicle_model_source", "LIFE CITY original procedural mesh")
 
@@ -360,3 +362,45 @@ static func _material(color: Color, metallic: float = 0.0, roughness: float = 0.
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return material
+
+
+static func _build_dena_plus_details(root: Node3D, length: float, width: float, paint: StandardMaterial3D, dark: StandardMaterial3D, chrome: StandardMaterial3D, headlamp: StandardMaterial3D, tail_lamp: StandardMaterial3D) -> void:
+	# Original Dena-inspired detailing; all dimensions are in metres.
+	var front_z := -length * 0.505
+	var rear_z := length * 0.505
+	var silver := chrome.albedo_color
+	var black := dark.albedo_color
+	# Layered front grille and lower intake.
+	_add_box(root, "Dena_Grille_Recess", Vector3(0, 0.665, front_z - 0.082), Vector3(width * 0.43, 0.205, 0.035), black, 0.05, 0.42)
+	for bar in range(4):
+		_add_box(root, "Dena_Grille_Horizontal_%d" % bar, Vector3(0, 0.595 + float(bar) * 0.047, front_z - 0.108), Vector3(width * 0.39, 0.012, 0.018), silver, 0.78, 0.24)
+	_add_box(root, "Dena_Grille_Upper_Chrome", Vector3(0, 0.785, front_z - 0.105), Vector3(width * 0.47, 0.025, 0.022), silver, 0.82, 0.2)
+	_add_box(root, "Dena_Lower_Intake_Inner", Vector3(0, 0.465, front_z - 0.105), Vector3(width * 0.54, 0.075, 0.025), black, 0.0, 0.75)
+	for side in [-1.0, 1.0]:
+		# Headlamp layers and fog-lamp bezels.
+		_add_box(root, "Dena_Headlamp_Outer_%s" % side, Vector3(side * width * 0.345, 0.785, front_z - 0.082), Vector3(width * 0.235, 0.115, 0.025), chrome.albedo_color, 0.45, 0.22)
+		_add_box(root, "Dena_Headlamp_Inner_%s" % side, Vector3(side * width * 0.345, 0.79, front_z - 0.101), Vector3(width * 0.205, 0.078, 0.018), headlamp.albedo_color, 0.15, 0.18)
+		_add_box(root, "Dena_Fog_Bezel_%s" % side, Vector3(side * width * 0.345, 0.465, front_z - 0.09), Vector3(0.19, 0.105, 0.025), chrome.albedo_color, 0.62, 0.28)
+		_add_box(root, "Dena_Fog_Lamp_%s" % side, Vector3(side * width * 0.345, 0.465, front_z - 0.11), Vector3(0.135, 0.055, 0.018), headlamp.albedo_color, 0.12, 0.2)
+		# Side character crease, turn repeater and rear lamp layers.
+		_add_box(root, "Dena_Side_Crease_%s" % side, Vector3(side * width * 0.497, 0.675, -length * 0.005), Vector3(0.018, 0.025, length * 0.48), paint.albedo_color.lightened(0.10), 0.35, 0.32)
+		_add_box(root, "Dena_Side_Repeater_%s" % side, Vector3(side * width * 0.497, 0.76, -length * 0.22), Vector3(0.018, 0.045, 0.11), headlamp.albedo_color, 0.0, 0.25)
+		_add_box(root, "Dena_Tail_Lamp_Outer_%s" % side, Vector3(side * width * 0.36, 0.79, rear_z + 0.062), Vector3(width * 0.17, 0.205, 0.025), tail_lamp.albedo_color, 0.1, 0.24)
+		_add_box(root, "Dena_Tail_Lamp_Reverse_%s" % side, Vector3(side * width * 0.36, 0.765, rear_z + 0.081), Vector3(width * 0.105, 0.045, 0.012), Color(0.88, 0.9, 0.88), 0.05, 0.22)
+		_add_box(root, "Dena_Exhaust_Tip_%s" % side, Vector3(side * width * 0.34, 0.305, rear_z + 0.12), Vector3(0.12, 0.075, 0.10), silver, 0.82, 0.25)
+	# Hood character lines, roof antenna and trunk garnish.
+	for side in [-1.0, 1.0]:
+		_add_box(root, "Dena_Hood_Crease_%s" % side, Vector3(side * width * 0.27, 0.925, -length * 0.34), Vector3(0.018, 0.012, length * 0.23), paint.albedo_color.lightened(0.08), 0.25, 0.35)
+	_add_box(root, "Dena_Roof_Antenna_Base", Vector3(0, 1.485, length * 0.30), Vector3(0.12, 0.025, 0.16), black, 0.0, 0.7)
+	_add_box(root, "Dena_Roof_Antenna", Vector3(0, 1.535, length * 0.31), Vector3(0.025, 0.09, 0.035), black, 0.0, 0.65)
+	_add_box(root, "Dena_Trunk_Chrome_Garnish", Vector3(0, 0.735, rear_z + 0.075), Vector3(width * 0.52, 0.018, 0.018), silver, 0.8, 0.22)
+	_add_box(root, "Dena_Rear_Reflector", Vector3(0, 0.40, rear_z + 0.09), Vector3(width * 0.50, 0.025, 0.018), Color(0.65, 0.025, 0.02), 0.0, 0.35)
+	# Cabin detail visible through the glazing.
+	_add_box(root, "Dena_Infotainment_Screen", Vector3(0, 1.145, -length * 0.205), Vector3(0.30, 0.105, 0.018), Color(0.012, 0.025, 0.035), 0.12, 0.2)
+	_add_box(root, "Dena_Screen_Bezel", Vector3(0, 1.15, -length * 0.213), Vector3(0.34, 0.13, 0.012), black, 0.1, 0.5)
+	for vent_side in [-1.0, 1.0]:
+		_add_box(root, "Dena_Dashboard_Vent_%s" % vent_side, Vector3(vent_side * 0.23, 1.105, -length * 0.205), Vector3(0.13, 0.045, 0.025), silver, 0.65, 0.3)
+	for button_index in range(3):
+		_add_box(root, "Dena_Climate_Button_%d" % button_index, Vector3((float(button_index) - 1.0) * 0.075, 1.035, -length * 0.105), Vector3(0.045, 0.025, 0.035), silver, 0.35, 0.4)
+	_add_box(root, "Dena_Instrument_Hood", Vector3(-width * 0.22, 1.205, -length * 0.22), Vector3(0.36, 0.075, 0.16), black, 0.0, 0.75)
+	_add_box(root, "Dena_Center_Armrest", Vector3(0.10, 1.06, 0.13), Vector3(0.19, 0.09, 0.28), dark.albedo_color, 0.0, 0.82)
