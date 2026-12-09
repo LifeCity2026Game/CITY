@@ -102,7 +102,7 @@ func _build_block(gx: int, gz: int) -> void:
 		_plain_material(Color(0.38, 0.38, 0.40), 0.9))
 
 	# Reserve a central 4x4 district for LIFE CITY's enterable public buildings.
-	if gx >= 1 and gx <= 4 and gz >= 1 and gz <= 4:
+	if gx >= 1 and gx <= 5 and gz >= 1 and gz <= 5:
 		return
 
 	# Downtown sits in the middle of the map, so towers get taller toward it.
