@@ -8,6 +8,7 @@ const ARMY_COMMAND_SCRIPT = preload("res://scripts/army_command.gd")
 const CITY_MAP_SCRIPT = preload("res://scripts/city_command_map.gd")
 const ECONOMY_SCRIPT = preload("res://scripts/economy_system.gd")
 const CITIZEN_REGISTRY_SCRIPT = preload("res://scripts/citizen_registry.gd")
+const OWNERSHIP_REGISTRY_SCRIPT = preload("res://scripts/ownership_registry.gd")
 const CITY_SERVICES_SCRIPT = preload("res://scripts/city_services.gd")
 const MOBILE_JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
 const OPENCITY_CITY_SCRIPT = preload("res://scripts/opencity_city.gd")
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_build_player()
 	_build_economy_system()
 	_build_citizen_registry()
+	_build_ownership_registry()
 	_build_city_services()
 	_build_industry_system()
 	_build_building_interaction()
@@ -134,6 +136,12 @@ func _build_city_command_map() -> void:
 	var army := get_node_or_null("ArmyCommandSystem")
 	if army != null and city_map.has_signal("destination_selected"):
 		city_map.destination_selected.connect(army.set_map_destination)
+
+func _build_ownership_registry() -> void:
+	var ownership := Node.new()
+	ownership.name = "OwnershipRegistry"
+	ownership.set_script(OWNERSHIP_REGISTRY_SCRIPT)
+	add_child(ownership)
 
 func _build_city_services() -> void:
 	var services := Node.new()
