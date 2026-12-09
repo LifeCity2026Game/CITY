@@ -713,9 +713,15 @@ func _place_order() -> void:
 		_set_status("برای فروشگاه اینترنتی، سیم‌کارت انتخاب‌شده و بسته اینترنت فعال لازم است.")
 		return
 	var item: Dictionary = SHOP_CATALOG[_service.selected]
+	var industry := get_parent().get_node_or_null("IndustrySystem")
+	if industry != null and not industry.has_stock_for_shop_item(String(item.name), String(item.category)):
+		_set_status("موجودی واقعی کارخانه برای این کالا کافی نیست.")
+		return
 	if not _purchase(int(item.price), "سفارش اینترنتی: " + String(item.name)):
 		_set_status("سفارش ثبت نشد؛ رمز یا موجودی را بررسی کن.")
 		return
+	if industry != null:
+		industry.consume_shop_stock(String(item.name), String(item.category), _owner_id, int(item.price))
 	_orders.append({"item":item.name,"category":item.category,"account":_active_account(),"placed_day":_economy.game_day if _economy != null else 1,"delivery_day":(_economy.game_day if _economy != null else 1)+1,"status":"در انتظار تحویل"})
 	_save_state()
 	_set_status("سفارش ثبت شد؛ تحویل یک روز بازی بعد انجام می‌شود.")
