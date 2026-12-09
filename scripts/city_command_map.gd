@@ -24,9 +24,13 @@ func _build_map_ui() -> void:
 	layer.name = "CityCommandMapUI"
 	add_child(layer)
 	var open_button := Button.new()
+	open_button.name = "OpenMapButton"
 	open_button.text = "نقشه شهر"
 	open_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	open_button.position = Vector2(18, 18)
+	open_button.offset_left = 18.0
+	open_button.offset_top = 18.0
+	open_button.offset_right = 190.0
+	open_button.offset_bottom = 66.0
 	open_button.custom_minimum_size = Vector2(172, 48)
 	layer.add_child(open_button)
 
