@@ -10,6 +10,8 @@ const ECONOMY_SCRIPT = preload("res://scripts/economy_system.gd")
 const CITIZEN_REGISTRY_SCRIPT = preload("res://scripts/citizen_registry.gd")
 const CITY_SERVICES_SCRIPT = preload("res://scripts/city_services.gd")
 const MOBILE_JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
+const OPENCITY_CITY_SCRIPT = preload("res://scripts/opencity_city.gd")
+const OPENCITY_TRAFFIC_SCRIPT = preload("res://scripts/opencity_traffic.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
@@ -33,7 +35,7 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	if OS.has_feature("mobile"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	_build_world()
+	_build_opencity_world()
 	_build_player()
 	_build_vehicle_showroom()
 	_build_economy_system()
@@ -43,6 +45,68 @@ func _ready() -> void:
 	_build_mobile_controls()
 	_build_army_command()
 	_build_city_command_map()
+
+
+func _build_opencity_world() -> void:
+	var environment := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.18, 0.39, 0.68)
+	sky_material.sky_horizon_color = Color(0.68, 0.78, 0.88)
+	sky_material.ground_bottom_color = Color(0.12, 0.16, 0.19)
+	sky_material.ground_horizon_color = Color(0.45, 0.52, 0.55)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.67, 0.73, 0.82)
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.66, 0.73, 0.8)
+	env.fog_density = 0.00055
+	environment.environment = env
+	add_child(environment)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 180.0
+	add_child(sun)
+
+	var city := Node3D.new()
+	city.name = "OpenCityBase"
+	city.set_script(OPENCITY_CITY_SCRIPT)
+	add_child(city)
+
+	var traffic := Node3D.new()
+	traffic.name = "AmbientTraffic"
+	traffic.set_script(OPENCITY_TRAFFIC_SCRIPT)
+	add_child(traffic)
+
+	# Civic district reserved in the OpenCity grid. The Army HQ has ten traversable floors.
+	var civic_buildings := [
+		["بانک مرکزی", Vector3(-92, 4, -92), Color(0.72, 0.61, 0.25), 17.0, 8.0, 13.0],
+		["بانک شهر", Vector3(-46, 4, -92), Color(0.2, 0.48, 0.76), 17.0, 8.0, 13.0],
+		["نمایشگاه خودرو", Vector3(0, 4, -92), Color(0.2, 0.62, 0.48), 17.0, 8.0, 13.0],
+		["دولت", Vector3(46, 4, -92), Color(0.36, 0.4, 0.52), 17.0, 8.0, 13.0],
+		["ستاد ارتش", Vector3(-92, 17, -46), Color(0.28, 0.38, 0.32), 22.0, 34.0, 20.0],
+		["وزارت اطلاعات", Vector3(-46, 4, -46), Color(0.28, 0.32, 0.46), 17.0, 8.0, 13.0],
+		["بیمارستان", Vector3(0, 5, -46), Color(0.72, 0.78, 0.82), 19.0, 10.0, 15.0],
+		["شهرداری", Vector3(46, 4, -46), Color(0.58, 0.54, 0.36), 17.0, 8.0, 13.0],
+		["وزارت کار", Vector3(-92, 4, 0), Color(0.42, 0.56, 0.48), 17.0, 8.0, 13.0],
+		["زندان", Vector3(-46, 4, 0), Color(0.38, 0.4, 0.43), 17.0, 8.0, 13.0],
+		["مخابرات", Vector3(0, 4, 0), Color(0.2, 0.48, 0.62), 17.0, 8.0, 13.0],
+		["دفترخانه", Vector3(46, 4, 0), Color(0.52, 0.43, 0.32), 17.0, 8.0, 13.0],
+		["بنگاه املاک", Vector3(-92, 4, 46), Color(0.36, 0.56, 0.42), 17.0, 8.0, 13.0],
+		["تالار عروسی", Vector3(-46, 4, 46), Color(0.64, 0.45, 0.55), 17.0, 8.0, 13.0],
+		["کاخ ریاست‌جمهوری", Vector3(0, 6, 46), Color(0.72, 0.68, 0.52), 22.0, 12.0, 20.0],
+		["شهرک صنعتی", Vector3(46, 4.5, 46), Color(0.48, 0.5, 0.52), 22.0, 9.0, 20.0]
+	]
+	for spec in civic_buildings:
+		_add_service(String(spec[0]), spec[1], spec[2], float(spec[3]), float(spec[4]), float(spec[5]))
 
 func _build_army_command() -> void:
 	var command := Node3D.new()
@@ -230,17 +294,17 @@ func _build_residential_shell(building: StaticBody3D, width: float, height: floa
 	roof_trim.position.y = height * 0.5 + 0.1
 	building.add_child(roof_trim)
 
-func _add_service(label_text: String, pos: Vector3, color: Color) -> void:
+func _add_service(label_text: String, pos: Vector3, color: Color, width: float = 17.0, height: float = 8.0, depth: float = 13.0) -> void:
 	var service := StaticBody3D.new()
 	service.name = label_text
 	service.position = pos
 	service.add_to_group("city_buildings")
 	service.set_meta("map_label", label_text)
 	add_child(service)
-	_build_interior_building(service, 17.0, 8.0, 13.0, color)
+	_build_interior_building(service, width, height, depth, color)
 	var label := Label3D.new()
 	label.text = label_text
-	label.position = pos + Vector3(0, 5.2, 6.7)
+	label.position = pos + Vector3(0, height * 0.5 + 1.2, depth * 0.5 + 0.2)
 	label.font_size = 32
 	label.modulate = Color.WHITE
 	add_child(label)
