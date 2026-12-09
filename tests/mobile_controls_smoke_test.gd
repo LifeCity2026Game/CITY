@@ -48,17 +48,26 @@ func _run_checks() -> void:
 		_fail("Army HQ entrance door is missing")
 		return
 
-	building_interaction._enter_building(army_hq)
-	if not building_interaction._is_player_inside(army_hq):
-		_fail("Player could not enter Army HQ")
+	var army_height := float(army_hq.get_meta("building_height"))
+	var army_depth := float(army_hq.get_meta("building_depth"))
+	var entrance_position := army_hq.to_global(Vector3(0.0, -army_height * 0.5 + 1.0, army_depth * 0.5 + 1.4))
+	player.global_position = entrance_position
+	building_interaction._process(0.016)
+	if building_interaction.get("_door_building") != army_hq or not bool(army_hq.get_meta("door_is_open", false)):
+		_fail("Automatic entrance door did not open when the player approached")
 		return
-	building_interaction._go_to_floor(9)
-	if not building_interaction._is_player_inside(army_hq):
-		_fail("Player could not access the tenth floor")
+	player.global_position = army_hq.to_global(Vector3(0.0, -army_height * 0.5 + 1.0, 0.0))
+	building_interaction._process(0.016)
+	if building_interaction.active_building != army_hq:
+		_fail("Player could not enter the building by walking through its entrance")
 		return
-	building_interaction._exit_building()
+	if army_hq.get_node_or_null("StairRamp_0") == null or army_hq.get_node_or_null("StairTread_0_0") == null:
+		_fail("Army HQ stairs are missing")
+		return
+	player.global_position = entrance_position
+	building_interaction._process(0.016)
 	if building_interaction.active_building != null:
-		_fail("Player could not exit the building")
+		_fail("Player could not leave the building by walking back through the entrance")
 		return
 
 	var check_id: String = String(economy.issue_check("PLAYER-001", 1000, "1234", 1, "آزمون خرید"))
