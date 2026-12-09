@@ -580,6 +580,17 @@ func record_business_revenue(account_id: String, amount: int, details: String) -
 	balance_changed.emit(account_id,int(account.get("balance",0)))
 	return true
 
+func get_active_account_id() -> String:
+	return _active_account
+
+func set_active_account_id(account_id: String) -> bool:
+	if not _accounts.has(account_id) or String(_accounts[account_id].get("owner","")) != _account_owner:
+		return false
+	_active_account = account_id
+	_save_state()
+	_refresh_balance()
+	return true
+
 func get_account_ids_for_owner(owner_id: String) -> Array[String]:
 	var ids: Array[String] = []
 	for account_id in _accounts:
@@ -786,7 +797,7 @@ func _ui_online_order() -> void:
 func _show_prison() -> void:
 	var lines := ["سوابق چک برگشتی و احکام:"]
 	for record in prison_records:
-		lines.append("%s | %d سکه | %d روز بازی | %s" % [record.issuer, int(record.amount), int(record.sentence_days), record.status])
+		lines.append("%s | چک %s | %d سکه | %d/%d روز | %s | وثیقه: %s | اقلام: %s | دلیل آزادی: %s" % [String(record.get("issuer","")),String(record.get("check","")),int(record.get("amount",0)),int(record.get("served_days",0)),int(record.get("sentence_days",0)),String(record.get("status","")),String(record.get("bail_deed_id","ندارد")),str(record.get("confiscated_items",[])),String(record.get("release_reason","-"))])
 	_set_status("\n".join(lines))
 
 func _ui_repay_loan() -> void:
