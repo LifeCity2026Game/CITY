@@ -85,6 +85,10 @@ var _job_applications: Array = []
 var _assigned_roles: Dictionary = {}
 var _sim_active := false
 var _data_days := 0
+var _sim_cards: Array = []
+var _data_packages: Dictionary = {}
+var _sim_picker: OptionButton
+var _last_telecom_day := 1
 var _marriage_records: Array = []
 var _property_transfers: Array = []
 var _orders: Array = []
@@ -112,14 +116,14 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	# Game day is 24 real minutes, matching the economy clock.
-	_day_timer += delta
-	if _day_timer >= 1440.0:
-		_day_timer -= 1440.0
-		if _data_days > 0:
-			_data_days -= 1
-			_save_state()
 	if _economy == null:
 		return
+	while _last_telecom_day < int(_economy.game_day):
+		_last_telecom_day += 1
+		for sim_number in _data_packages:
+			_data_packages[sim_number] = maxi(0, int(_data_packages[sim_number]) - 1)
+		_data_days = int(_data_packages.get(_selected_sim_number(), 0))
+		_save_state()
 	while _last_payroll_day < int(_economy.game_day):
 		_last_payroll_day += 1
 		_pay_daily_wages(_last_payroll_day)
@@ -128,7 +132,10 @@ func _process(delta: float) -> void:
 		var order: Dictionary = _orders[i]
 		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
 			order["status"] = "تحویل‌شده"
-			_delivered_inventory.append(String(order.get("item", "سفارش")))
+			_delivered_inventory.append({"item":String(order.get("item", "سفارش")),"category":String(order.get("category","")),"day":int(_economy.game_day)})
+			var industry := get_parent().get_node_or_null("IndustrySystem")
+			if industry != null:
+				industry.consume_shop_stock(String(order.get("item","")), String(order.get("category","")), String(order.get("account","")), 0)
 			_orders[i] = order
 			changed = true
 	if changed:
@@ -146,6 +153,12 @@ func _load_state() -> void:
 		_assigned_roles = cfg.get_value("city", "roles", {})
 		_sim_active = bool(cfg.get_value("city", "sim", false))
 		_data_days = int(cfg.get_value("city", "data_days", 0))
+		_sim_cards = cfg.get_value("city", "sim_cards", [])
+		_data_packages = cfg.get_value("city", "data_packages", {})
+		_last_telecom_day = int(cfg.get_value("city", "last_telecom_day", 1))
+		if _sim_cards.is_empty() and _sim_active:
+			_sim_cards.append({"number":"09000000001","type":"معمولی","active":true})
+			_data_packages["09000000001"] = _data_days
 		_marriage_records = cfg.get_value("city", "marriages", [])
 		_property_transfers = cfg.get_value("city", "property_transfers", [])
 		_orders = cfg.get_value("city", "orders", [])
@@ -161,6 +174,9 @@ func _save_state() -> void:
 	cfg.set_value("city", "roles", _assigned_roles)
 	cfg.set_value("city", "sim", _sim_active)
 	cfg.set_value("city", "data_days", _data_days)
+	cfg.set_value("city", "sim_cards", _sim_cards)
+	cfg.set_value("city", "data_packages", _data_packages)
+	cfg.set_value("city", "last_telecom_day", _last_telecom_day)
 	cfg.set_value("city", "marriages", _marriage_records)
 	cfg.set_value("city", "property_transfers", _property_transfers)
 	cfg.set_value("city", "orders", _orders)
@@ -231,6 +247,11 @@ func _build_ui() -> void:
 	for role_name in ROLE_LIST:
 		_role_picker.add_item(role_name)
 	root.add_child(_role_picker)
+	_sim_picker = OptionButton.new()
+	_sim_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(_sim_picker)
+	_refresh_sim_picker()
+
 	_property_picker = OptionButton.new()
 	_property_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(_property_picker)
@@ -240,9 +261,11 @@ func _build_ui() -> void:
 		[["خرید کالا از فروشگاه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
 		[["نمایش دارایی‌های خریداری‌شده", _show_purchased_inventory],["فهرست محصولات فروشگاه", func(): _set_status("تعداد کالاهای قابل خرید: %d" % SHOP_CATALOG.size())]],
 		[["موجودی سفارش‌های تحویل‌شده", _show_delivered_inventory],["به‌روزرسانی فهرست خانه‌ها", _refresh_property_picker]],
-		[["درخواست شغل", _apply_job],["تأیید/اعطای شغل (سازنده)", _approve_job]],
-		[["وضعیت درخواست‌ها", _show_jobs],["پرداخت حقوق روزانه", func(): _pay_daily_wages(int(_economy.game_day) if _economy != null else 1)]],
+		[["درخواست شغل", _apply_job],["تأیید درخواست (وزارت کار)", _approve_job]],
+		[["رد درخواست شغل", _reject_job],["وضعیت درخواست‌ها", _show_jobs]],
+		[["پرداخت حقوق روزانه", func(): _pay_daily_wages(int(_economy.game_day) if _economy != null else 1)],["سوابق ازدواج", _show_marriages]],
 		[["دریافت سیم‌کارت", _buy_sim],["خرید بسته اینترنت", _buy_data]],
+		[["وضعیت مخابرات و سیم‌کارت‌ها", _show_telecom],["اسناد مالکیت", _show_documents]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
 		[["پنل نقش‌های مدیریتی", _show_roles],["انتصاب نقش به شهروند", _assign_role]],
 		[["پیشنهاد انتقال سند", _request_transfer],["تأیید انتقال با کد", _accept_transfer_offer]],
@@ -343,9 +366,15 @@ func _buy_shop_item() -> void:
 		_set_status("ابتدا کالا را انتخاب کن.")
 		return
 	var item: Dictionary = SHOP_CATALOG[_service.selected]
+	var industry := get_parent().get_node_or_null("IndustrySystem")
+	if industry != null and not industry.has_stock_for_shop_item(String(item.name), String(item.category)):
+		_set_status("موجودی واقعی کارخانه برای این دسته تمام شده است؛ تولید باید فعال و مواد اولیه تأمین شود.")
+		return
 	if not _purchase(int(item.price), String(item.name)):
 		_set_status("خرید ناموفق؛ رمز یا موجودی را بررسی کن.")
 		return
+	if industry != null:
+		industry.consume_shop_stock(String(item.name), String(item.category), _owner_id, int(item.price))
 	if String(item.category) == "لوازم خانگی":
 		var property_index := _selected_owned_property_index()
 		if property_index < 0:
@@ -380,29 +409,62 @@ func _show_furnishings() -> void:
 
 func _apply_job() -> void:
 	var job: String = JOBS[_job_picker.selected]
-	var entry := {"citizen":_owner_id,"job":job,"status":"در انتظار بررسی"}
+	for entry in _job_applications:
+		if String(entry.get("citizen","")) == _owner_id and String(entry.get("job","")) == job and String(entry.get("status","")) in ["در انتظار بررسی","فعال"]:
+			_set_status("برای این شغل درخواست فعال یا در انتظار بررسی داری.")
+			return
+	var entry := {"citizen":_owner_id,"job":job,"status":"در انتظار بررسی","applied_day":int(_economy.game_day) if _economy != null else 1}
 	_job_applications.append(entry)
 	_save_state()
 	_set_status("درخواست شغل «%s» برای بررسی وزارت کار ثبت شد." % job)
 
 func _approve_job() -> void:
 	if _owner_id != "PLAYER-001":
-		_set_status("دسترسی رد شد: فقط سازنده می‌تواند شغل تعیین کند.")
+		_set_status("دسترسی رد شد: فقط سازنده یا مدیر مجاز وزارت کار می‌تواند درخواست را بررسی کند.")
 		return
 	var citizen_id := _target.text.strip_edges()
 	var job := String(JOBS[_job_picker.selected])
 	if citizen_id.is_empty() or _registry == null or _registry.get_profile(citizen_id).is_empty():
 		_set_status("شناسه شهروند معتبر نیست.")
 		return
+	var pending_index := -1
+	for i in range(_job_applications.size()):
+		var application: Dictionary = _job_applications[i]
+		if String(application.get("citizen","")) == citizen_id and String(application.get("job","")) == job and String(application.get("status","")) == "در انتظار بررسی":
+			pending_index = i
+			break
+	if pending_index < 0:
+		_set_status("درخواست در انتظار بررسی برای این شهروند و شغل پیدا نشد.")
+		return
 	for i in range(_job_applications.size()):
 		var existing: Dictionary = _job_applications[i]
 		if String(existing.get("citizen","")) == citizen_id and String(existing.get("status","")) == "فعال":
 			existing["status"] = "جایگزین‌شده"
 			_job_applications[i] = existing
-	_job_applications.append({"citizen":citizen_id,"job":job,"status":"فعال","salary":int(JOB_WAGES[job]),"started_day":int(_economy.game_day) if _economy != null else 1})
+	var approved: Dictionary = _job_applications[pending_index]
+	approved["status"] = "فعال"
+	approved["salary"] = int(JOB_WAGES[job])
+	approved["started_day"] = int(_economy.game_day) if _economy != null else 1
+	_job_applications[pending_index] = approved
 	_registry.update_citizen_field(citizen_id,"job",job)
 	_save_state()
-	_set_status("شغل «%s» با حقوق روزانه %s سکه به %s واگذار شد." % [job,_format_money(int(JOB_WAGES[job])),citizen_id])
+	_set_status("درخواست پذیرفته شد: %s | %s | حقوق روزانه %s سکه." % [citizen_id,job,_format_money(int(JOB_WAGES[job]))])
+
+func _reject_job() -> void:
+	if _owner_id != "PLAYER-001":
+		_set_status("رد درخواست فقط با مجوز وزارت کار انجام می‌شود.")
+		return
+	var citizen_id := _target.text.strip_edges()
+	var job := String(JOBS[_job_picker.selected])
+	for i in range(_job_applications.size()):
+		var application: Dictionary = _job_applications[i]
+		if String(application.get("citizen","")) == citizen_id and String(application.get("job","")) == job and String(application.get("status","")) == "در انتظار بررسی":
+			application["status"] = "ردشده"
+			_job_applications[i] = application
+			_save_state()
+			_set_status("درخواست شغل %s برای %s رد شد." % [job,citizen_id])
+			return
+	_set_status("درخواست در انتظار بررسی پیدا نشد.")
 
 func _pay_daily_wages(day_number: int) -> void:
 	if _economy == null or _registry == null:
@@ -432,20 +494,67 @@ func _show_jobs() -> void:
 		lines.append("%s | %s | %s سکه در روز" % [String(j.get("citizen","")),String(j.get("job","")),str(j.get("salary",JOB_WAGES.get(String(j.get("job","")),0)))])
 	_set_status("\n".join(lines))
 
-func _buy_sim() -> void:
-	if _sim_active:
-		_set_status("برای این شهروند سیم‌کارت فعال ثبت شده است.")
+func _selected_sim_number() -> String:
+	if not is_instance_valid(_sim_picker) or _sim_picker.item_count == 0:
+		return ""
+	return String(_sim_picker.get_item_metadata(_sim_picker.selected))
+
+func _refresh_sim_picker() -> void:
+	if not is_instance_valid(_sim_picker):
 		return
-	if _purchase(500, "سیم‌کارت معمولی"):
-		_sim_active = true
-		_save_state()
-		_set_status("سیم‌کارت معمولی با قیمت ۵۰۰ سکه فعال شد. اکنون می‌توانی بسته اینترنت بخری.")
-	else:
+	_sim_picker.clear()
+	for sim in _sim_cards:
+		var number := String(sim.get("number",""))
+		var index := _sim_picker.item_count
+		_sim_picker.add_item("%s | %s روز اینترنت" % [number,int(_data_packages.get(number,0))])
+		_sim_picker.set_item_metadata(index,number)
+	if _sim_picker.item_count > 0:
+		_sim_picker.select(_sim_picker.item_count - 1)
+
+func _has_active_data() -> bool:
+	var number := _selected_sim_number()
+	return not number.is_empty() and int(_data_packages.get(number,0)) > 0
+
+func _show_telecom() -> void:
+	var lines := ["مخابرات | سیم‌کارت‌های ثبت‌شده:"]
+	for sim in _sim_cards:
+		var number := String(sim.get("number",""))
+		lines.append("%s | %s | بسته اینترنت: %d روز" % [number,String(sim.get("type","معمولی")),int(_data_packages.get(number,0))])
+	if _sim_cards.is_empty():
+		lines.append("هنوز سیم‌کارتی خریداری نشده است.")
+	_set_status("\n".join(lines))
+
+func _show_documents() -> void:
+	if _ownership == null:
+		_set_status("دفتر اسناد در دسترس نیست.")
+		return
+	var lines := ["اسناد رسمی دارایی‌های شهروند:"]
+	for deed in _ownership.get_deeds_for_owner(_owner_id):
+		var description: Dictionary = deed.get("description",{})
+		lines.append("%s | %s | %s | %s" % [String(deed.get("id","")),String(deed.get("kind","")),str(description), "در وثیقه" if bool(deed.get("locked",false)) else "آزاد"])
+	_set_status("\n".join(lines))
+
+func _buy_sim() -> void:
+	if _sim_cards.size() >= 6:
+		_set_status("سقف شش سیم‌کارت برای این شهروند تکمیل شده است.")
+		return
+	if not _purchase(500, "سیم‌کارت معمولی"):
 		_set_status("خرید سیم‌کارت ناموفق؛ رمز یا موجودی را بررسی کن.")
+		return
+	var number := "09%09d" % (randi() % 1000000000)
+	while _data_packages.has(number):
+		number = "09%09d" % (randi() % 1000000000)
+	_sim_cards.append({"number":number,"type":"معمولی","active":true,"owner":_owner_id})
+	_data_packages[number] = 0
+	_sim_active = true
+	_save_state()
+	_refresh_sim_picker()
+	_set_status("سیم‌کارت %s فعال شد. سقف مجاز این شهروند شش سیم‌کارت است." % number)
 
 func _buy_data() -> void:
-	if not _sim_active:
-		_set_status("ابتدا سیم‌کارت تهیه کن.")
+	var number := _selected_sim_number()
+	if number.is_empty():
+		_set_status("ابتدا سیم‌کارت تهیه و انتخاب کن.")
 		return
 	var days := int(_amount.text) if _amount.text.is_valid_int() else 1
 	var package_price := 0
@@ -456,12 +565,14 @@ func _buy_data() -> void:
 		_:
 			_set_status("مدت بسته باید ۱، ۷ یا ۳۰ روز باشد.")
 			return
-	if not _purchase(package_price, "بسته اینترنت %d روزه" % days):
+	if not _purchase(package_price, "بسته اینترنت %d روزه برای %s" % [days,number]):
 		_set_status("خرید بسته ناموفق است.")
 		return
-	_data_days += days
+	_data_packages[number] = int(_data_packages.get(number,0)) + days
+	_data_days = int(_data_packages[number])
 	_save_state()
-	_set_status("بسته اینترنت %d روزه خریداری شد. اعتبار باقی‌مانده: %d روز بازی." % [days,_data_days])
+	_refresh_sim_picker()
+	_set_status("بسته اینترنت %d روزه برای %s خریداری شد. اعتبار فعلی: %d روز." % [days,number,int(_data_packages[number])])
 
 func _register_marriage() -> void:
 	var partner := _target.text.strip_edges()
@@ -598,14 +709,14 @@ func _sync_property_profiles() -> void:
 		_registry.update_citizen_field(citizen_id, "home_addresses", addresses)
 
 func _place_order() -> void:
-	if not _sim_active or _data_days <= 0:
-		_set_status("برای فروشگاه اینترنتی، سیم‌کارت و بسته اینترنت فعال لازم است.")
+	if not _has_active_data():
+		_set_status("برای فروشگاه اینترنتی، سیم‌کارت انتخاب‌شده و بسته اینترنت فعال لازم است.")
 		return
 	var item: Dictionary = SHOP_CATALOG[_service.selected]
 	if not _purchase(int(item.price), "سفارش اینترنتی: " + String(item.name)):
 		_set_status("سفارش ثبت نشد؛ رمز یا موجودی را بررسی کن.")
 		return
-	_orders.append({"item":item.name,"placed_day":_economy.game_day if _economy != null else 1,"delivery_day":(_economy.game_day if _economy != null else 1)+1,"status":"در انتظار تحویل"})
+	_orders.append({"item":item.name,"category":item.category,"account":_active_account(),"placed_day":_economy.game_day if _economy != null else 1,"delivery_day":(_economy.game_day if _economy != null else 1)+1,"status":"در انتظار تحویل"})
 	_save_state()
 	_set_status("سفارش ثبت شد؛ تحویل یک روز بازی بعد انجام می‌شود.")
 
