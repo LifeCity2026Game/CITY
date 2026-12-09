@@ -119,6 +119,8 @@ func _run_checks() -> void:
 		return
 
 	services._target.text = "NPC-001"
+	if services._role_picker.item_count > 0:
+		services._role_picker.select(0)
 	services._assign_role()
 	if not services.has_role("NPC-001", services._role_picker.get_item_text(services._role_picker.selected)):
 		_fail("Creator could not assign a management role to an NPC")
