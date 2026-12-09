@@ -21,14 +21,16 @@ const UI_HUB_SCRIPT = preload("res://scripts/ui_hub.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
+var vehicle_entry_button: Button
+var vehicle_camera_button: Button
 
 const VEHICLES := [
 	{"name":"DENA PLUS","kind":"sedan","transmission":"manual","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34)},
-	{"name":"PEUGEOT 207","kind":"hatchback","transmission":"manual","length":4.0,"width":1.75,"height":1.48,"color":Color(0.72,0.12,0.10)},
-	{"name":"LAND CRUISER","kind":"suv","transmission":"automatic","length":4.95,"width":1.98,"height":1.9,"color":Color(0.18,0.2,0.17)},
-	{"name":"LEXUS RX","kind":"crossover","transmission":"automatic","length":4.7,"width":1.85,"height":1.72,"color":Color(0.76,0.72,0.58)},
-	{"name":"FERRARI 488","kind":"sports","transmission":"automatic","length":4.5,"width":1.95,"height":1.2,"color":Color(0.82,0.035,0.025)},
-	{"name":"LAMBORGHINI AVENTADOR","kind":"supercar","transmission":"automatic","length":4.55,"width":2.0,"height":1.16,"color":Color(0.88,0.68,0.025)},
+	{"name":"PEUGEOT 207","kind":"hatchback","transmission":"manual","length":4.0,"width":1.75,"height":1.48,"color":Color(0.72,0.12,0.10),"asset_path":"res://assets/vehicles/2010_peugeot_207_rc_s1.glb"},
+	{"name":"LAND CRUISER V8 2022","kind":"suv","transmission":"automatic","length":4.95,"width":1.98,"height":1.9,"color":Color(0.18,0.2,0.17),"asset_path":"res://assets/vehicles/toyota_landcruiser_v8_2022.glb"},
+	{"name":"LEXUS RX 350 2022","kind":"crossover","transmission":"automatic","length":4.7,"width":1.85,"height":1.72,"color":Color(0.76,0.72,0.58),"asset_path":"res://assets/vehicles/2022_lexus_rx_350.glb"},
+	{"name":"FERRARI SF90 STRADALE","kind":"sports","transmission":"automatic","length":4.5,"width":1.95,"height":1.2,"color":Color(0.82,0.035,0.025),"asset_path":"res://assets/vehicles/2020_ferrari_sf90_stradale.glb"},
+	{"name":"LAMBORGHINI AVENTADOR","kind":"supercar","transmission":"automatic","length":4.55,"width":2.0,"height":1.16,"color":Color(0.88,0.68,0.025),"asset_path":"res://assets/vehicles/lamborghini_aventador.glb"},
 	{"name":"TIBA","kind":"tiba","transmission":"manual","length":3.9,"width":1.64,"height":1.45,"color":Color(0.68,0.7,0.72)},
 	{"name":"TIBA 2","kind":"tiba2","transmission":"manual","length":4.0,"width":1.66,"height":1.48,"color":Color(0.12,0.35,0.62)},
 	{"name":"PRIDE 131","kind":"pride","transmission":"manual","length":3.75,"width":1.6,"height":1.42,"color":Color(0.78,0.78,0.74)}
@@ -36,13 +38,28 @@ const VEHICLES := [
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(current_vehicle) and is_instance_valid(player):
-		player.global_position = current_vehicle.global_position + current_vehicle.global_transform.basis * Vector3(0.0, 0.2, 2.3)
+		player.global_position = current_vehicle.global_position + current_vehicle.global_transform.basis * Vector3(0.0, 0.18, 0.08)
+		player.global_rotation.y = current_vehicle.global_rotation.y
+	if is_instance_valid(vehicle_entry_button) and is_instance_valid(player):
+		if is_instance_valid(current_vehicle):
+			vehicle_entry_button.visible = true
+			vehicle_entry_button.text = "پیاده شدن"
+		else:
+			var nearest_distance := 10.0
+			for car in vehicles:
+				if is_instance_valid(car):
+					nearest_distance = minf(nearest_distance, player.global_position.distance_to(car.global_position))
+			vehicle_entry_button.visible = nearest_distance < 10.0
+			vehicle_entry_button.text = "سوار خودرو"
+	if is_instance_valid(vehicle_camera_button):
+		vehicle_camera_button.visible = is_instance_valid(current_vehicle)
 
 func _ready() -> void:
 	if OS.has_feature("mobile"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_build_opencity_world()
 	_build_player()
+	_build_vehicle_showroom()
 	_build_economy_system()
 	_build_citizen_registry()
 	_build_ownership_registry()
@@ -589,7 +606,7 @@ func _build_vehicle_showroom() -> void:
 		var data: Dictionary = VEHICLES[i]
 		var car := Node3D.new()
 		car.name = String(data.name).replace(" ","_")
-		car.position = Vector3(-5.0, 0.0, 8.0) if i == 0 else Vector3(-68.0 + float(i % 3) * 12.0, 0.0, 56.0 + float(i / 3) * 8.0)
+		car.position = Vector3(-16.0 + float(i % 3) * 8.0, 0.0, -72.0 + float(i / 3) * 7.0)
 		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
 		_setup_vehicle_interactions(car, data, true)
@@ -670,13 +687,16 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 		car.add_child(headlight)
 		headlights.append(headlight)
 	car.set("headlight_nodes", headlights)
-	car.set("steering_wheel", car.get_node_or_null("SteeringWheel"))
+	var steering_node := car.get_node_or_null("SteeringWheel")
+	if steering_node == null:
+		steering_node = _find_vehicle_part(car, ["steer_hr", "steeringwheel", "steering_wheel"])
+	car.set("steering_wheel", steering_node)
+	car.set("driver_arm_left", car.get_node_or_null("DriverArmLeft"))
+	car.set("driver_arm_right", car.get_node_or_null("DriverArmRight"))
 	car.set("cabin_fan", car.get_node_or_null("CabinVentFan"))
 	car.set("transmission_mode", String(data.get("transmission", "manual")))
 	var wheel_nodes: Array[Node3D] = []
-	for child in car.get_children():
-		if child is Node3D and String(child.name).begins_with("Wheel_"):
-			wheel_nodes.append(child as Node3D)
+	_collect_vehicle_wheels(car, wheel_nodes)
 	car.set("wheel_nodes", wheel_nodes)
 	car.set("hood_pivot", hood)
 	car.set("trunk_pivot", trunk)
@@ -687,7 +707,38 @@ func _format_price(index: int) -> String:
 	return prices[index] + " $"
 
 func _build_car_model(root: Node3D, data: Dictionary) -> void:
+	var asset_path := String(data.get("asset_path", ""))
+	if not asset_path.is_empty() and ResourceLoader.exists(asset_path):
+		var packed := load(asset_path) as PackedScene
+		if packed != null:
+			var imported := packed.instantiate() as Node3D
+			if imported != null:
+				imported.name = "ImportedVehicleAsset"
+				root.add_child(imported)
+				root.set_meta("vehicle_model_source", asset_path)
+				return
 	VEHICLE_MODEL_FACTORY_SCRIPT.build(root, data)
+
+func _find_vehicle_part(parent: Node, name_tokens: Array) -> Node3D:
+	for child in parent.get_children():
+		if child is Node3D:
+			var normalized := String(child.name).to_lower().replace("_", "").replace(" ", "")
+			for token in name_tokens:
+				if normalized.contains(String(token).to_lower().replace("_", "").replace(" ", "")):
+					return child as Node3D
+			var nested := _find_vehicle_part(child, name_tokens)
+			if nested != null:
+				return nested
+	return null
+
+func _collect_vehicle_wheels(parent: Node, output: Array[Node3D]) -> void:
+	for child in parent.get_children():
+		if child is Node3D:
+			var normalized := String(child.name).to_lower()
+			if normalized.begins_with("wheel_") or normalized.contains("3dwheelfront") or normalized.contains("wheelfl") or normalized.contains("wheel_fr"):
+				output.append(child as Node3D)
+			else:
+				_collect_vehicle_wheels(child, output)
 
 func _build_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
@@ -716,6 +767,32 @@ func _build_mobile_controls() -> void:
 	)
 	layer.add_child(phone_button)
 
+	vehicle_entry_button = Button.new()
+	vehicle_entry_button.text = "سوار خودرو"
+	vehicle_entry_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	vehicle_entry_button.offset_left = -176.0
+	vehicle_entry_button.offset_top = -154.0
+	vehicle_entry_button.offset_right = -20.0
+	vehicle_entry_button.offset_bottom = -94.0
+	vehicle_entry_button.custom_minimum_size = Vector2(156.0, 60.0)
+	vehicle_entry_button.visible = false
+	vehicle_entry_button.pressed.connect(_toggle_vehicle_entry)
+	layer.add_child(vehicle_entry_button)
+
+	vehicle_camera_button = Button.new()
+	vehicle_camera_button.text = "تغییر نمای دوربین"
+	vehicle_camera_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	vehicle_camera_button.offset_left = -190.0
+	vehicle_camera_button.offset_top = 18.0
+	vehicle_camera_button.offset_right = -18.0
+	vehicle_camera_button.offset_bottom = 68.0
+	vehicle_camera_button.visible = false
+	vehicle_camera_button.pressed.connect(func():
+		if is_instance_valid(player):
+			player.toggle_vehicle_camera()
+	)
+	layer.add_child(vehicle_camera_button)
+
 
 func _toggle_vehicle_entry() -> void:
 	if is_instance_valid(current_vehicle):
@@ -723,6 +800,7 @@ func _toggle_vehicle_entry() -> void:
 		if old_vehicle.has_method("set_driver_mode"):
 			old_vehicle.set_driver_mode(false)
 		player.set_driving(false)
+		player.set_vehicle_camera(false)
 		player.global_position = old_vehicle.global_position + old_vehicle.global_transform.basis * Vector3(2.2, 0.0, 0.0)
 		current_vehicle = null
 		return
@@ -739,5 +817,6 @@ func _toggle_vehicle_entry() -> void:
 		return
 	current_vehicle = nearest
 	player.set_driving(true)
+	player.set_vehicle_camera(false)
 	if nearest.has_method("set_driver_mode"):
 		nearest.set_driver_mode(true)
