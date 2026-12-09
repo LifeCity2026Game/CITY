@@ -41,6 +41,12 @@ func _ready() -> void:
 			_holdings[id] = {"investment":{},"management":{}}
 		if not _share_deeds.has(id):
 			_share_deeds[id] = {"investment":{},"management":{}}
+		var state: Dictionary = _factories[id]
+		state["raw_materials"] = int(state.get("raw_materials",0))
+		state["units_sold"] = int(state.get("units_sold",0))
+		state["investment_price_current"] = int(state.get("investment_price_current",factory.investment_price))
+		state["price_history"] = state.get("price_history", [{"day":1,"investment":int(factory.investment_price),"management":int(factory.management_price)}])
+		_factories[id] = state
 	_last_day = int(_economy.game_day) if _economy != null else 1
 	_build_ui()
 	_save_state()
@@ -137,7 +143,7 @@ func consume_shop_stock(item_name: String, category: String, buyer_id: String, s
 	_factories[factory_id] = state
 	var owner_id := String(state.get("owner", ""))
 	if not owner_id.is_empty() and _economy != null and _economy.get_account_ids().has(owner_id):
-		_economy.central_bank_adjust_balance(owner_id, maxi(1, sale_price), "درآمد فروش محصول کارخانه %s به %s" % [factory_id, buyer_id])
+		_economy.record_business_revenue(owner_id, maxi(1, sale_price), "فروش محصول کارخانه %s به %s" % [factory_id, buyer_id])
 	_save_state()
 	return true
 
