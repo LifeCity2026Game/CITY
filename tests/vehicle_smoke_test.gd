@@ -33,7 +33,7 @@ func _run() -> void:
 			_fail("Vehicle purchase and deed registration failed")
 			return
 		var ownership := game.get_node_or_null("OwnershipRegistry")
-		var purchase_deed := ownership.get_deed(String(purchase_car.get_meta("vehicle_deed_id", "")))
+		var purchase_deed: Dictionary = ownership.get_deed(String(purchase_car.get_meta("vehicle_deed_id", "")))
 		if String(purchase_deed.get("kind", "")) != "vehicle" or String(purchase_deed.get("owner", "")) != "PLAYER-001":
 			_fail("Vehicle ownership deed was not recorded")
 			return
