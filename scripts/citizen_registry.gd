@@ -137,11 +137,19 @@ func _build_ui() -> void:
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll.add_child(_details)
 
+func _has_ministry_access() -> bool:
+	var services := get_parent().get_node_or_null("CityServices")
+	return services != null and (services.has_permission("PLAYER-001", "citizen.read") or services.has_role("PLAYER-001", "وزیر اطلاعات"))
+
 func open_panel() -> void:
+	if not _has_ministry_access():
+		return
 	_panel.visible = true
 	_refresh_list()
 
 func toggle_panel() -> void:
+	if not _has_ministry_access():
+		return
 	_panel.visible = not _panel.visible
 	if _panel.visible:
 		_refresh_list()
