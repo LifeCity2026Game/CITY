@@ -364,6 +364,28 @@ func advance_game_day() -> void:
 			_record("تحویل سفارش", String(order.account), 0, "%s | %s" % [String(order.id), String(order.item)])
 	_save_state()
 
+func get_account_ids_for_owner(owner_id: String) -> Array[String]:
+	var ids: Array[String] = []
+	for account_id in _accounts:
+		var account: Dictionary = _accounts[account_id]
+		if String(account.get("owner", "")) == owner_id or String(account_id) == owner_id:
+			ids.append(String(account_id))
+	ids.sort()
+	return ids
+
+func get_account_snapshot(account_id: String) -> Dictionary:
+	if not _accounts.has(account_id):
+		return {}
+	var account: Dictionary = _accounts[account_id]
+	return {
+		"id": account_id,
+		"owner": String(account.get("owner", "")),
+		"number": int(account.get("number", 0)),
+		"balance": int(account.get("balance", 0)),
+		"creator": bool(account.get("creator", false)),
+		"active": bool(account.get("active", true))
+	}
+
 func get_account_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for account_id in _accounts.keys():
