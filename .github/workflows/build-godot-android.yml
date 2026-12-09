@@ -65,7 +65,11 @@ jobs:
 
       - name: Test city buildings, economy, industry and roles
         run: |
-          godot --headless --path . --script res://tests/mobile_controls_smoke_test.gd
+          timeout 180s godot --headless --path . --script res://tests/mobile_controls_smoke_test.gd
+
+      - name: Test vehicle driving and mobile controls
+        run: |
+          timeout 120s godot --headless --path . --script res://tests/vehicle_smoke_test.gd
 
       - name: Export debug APK
         run: |
