@@ -15,6 +15,8 @@ signal headlights_state_changed(is_on: bool)
 @export var headlight_nodes: Array[SpotLight3D] = []
 @export var cabin_fan: Node3D
 @export var steering_wheel: Node3D
+@export var driver_arm_left: Node3D
+@export var driver_arm_right: Node3D
 @export var wheel_nodes: Array[Node3D] = []
 @export var show_touch_panel: bool = false
 @export_enum("manual", "automatic") var transmission_mode: String = "manual"
@@ -32,12 +34,15 @@ var _hood_open := false
 var _trunk_open := false
 var _fan_spin := 0.0
 var _climate_label: Label
+var _speed_label: Label
+var _steering_slider: HSlider
 var _service_panel: PanelContainer
 var _drive_panel: PanelContainer
 var _service_toggle_button: Button
 var _driver_active := false
 var _throttle := false
 var _brake := false
+var _parking_brake := false
 var _steer := 0.0
 var _clutch_pressed := true
 var _gear := 1
@@ -168,22 +173,31 @@ func _process(delta: float) -> void:
 		var target_speed := 0.0
 		if transmission_mode == "automatic":
 			if engine_running and _throttle and _gear == 1:
-				target_speed = 12.0
+				target_speed = 13.0
 			elif engine_running and _throttle and _gear == -1:
-				target_speed = -4.0
+				target_speed = -4.5
 		else:
-			var drive_allowed := not _clutch_pressed and engine_running and _gear > 0
+			var drive_allowed := not _clutch_pressed and engine_running
 			if drive_allowed and _throttle:
-				target_speed = 11.0 * float(_gear) / 5.0
-		if _brake:
+				if _gear > 0:
+					target_speed = 11.0 * float(_gear) / 5.0
+				elif _gear == -1:
+					target_speed = -3.5
+		if _brake or _parking_brake:
 			target_speed = 0.0
-		_vehicle_speed = move_toward(_vehicle_speed, target_speed, delta * (5.0 if _brake else 2.8))
+		var deceleration := 9.0 if _brake or _parking_brake else 2.2
+		_vehicle_speed = move_toward(_vehicle_speed, target_speed, delta * deceleration)
 	if is_instance_valid(steering_wheel):
-		steering_wheel.rotation.z = lerpf(steering_wheel.rotation.z, -_steer * 0.55, delta * 8.0)
+		steering_wheel.rotation.z = lerpf(steering_wheel.rotation.z, -_steer * 0.72, delta * 7.5)
+	if is_instance_valid(driver_arm_left):
+		driver_arm_left.rotation.z = lerpf(driver_arm_left.rotation.z, -_steer * 0.28, delta * 7.5)
+	if is_instance_valid(driver_arm_right):
+		driver_arm_right.rotation.z = lerpf(driver_arm_right.rotation.z, -_steer * 0.28, delta * 7.5)
 	for wheel in wheel_nodes:
 		if not is_instance_valid(wheel):
 			continue
-		var is_front_wheel := String(wheel.name).begins_with("Wheel_Front")
+		var wheel_name := String(wheel.name).to_lower()
+		var is_front_wheel := wheel_name.begins_with("wheel_front") or wheel_name.contains("front") or wheel_name.ends_with("_fl") or wheel_name.ends_with("_fr")
 		var steering_target := _steer * 0.34 if _driver_active and is_front_wheel else 0.0
 		wheel.rotation.y = lerpf(wheel.rotation.y, steering_target, delta * 8.0)
 		if _driver_active and absf(_vehicle_speed) > 0.05:
@@ -192,6 +206,7 @@ func _process(delta: float) -> void:
 	if _driver_active and absf(_vehicle_speed) > 0.05:
 		rotate_y(-_steer * delta * 0.75 * clampf(absf(_vehicle_speed) / 5.0, 0.25, 1.0) * signf(_vehicle_speed))
 		translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
+	var target_temperature := AMBIENT_CABIN_TEMPERATURE
 	var target_temperature := AMBIENT_CABIN_TEMPERATURE
 	if engine_running and climate_mode in ["cool", "heat"] and fan_level > 0:
 		target_temperature = temperature_c
@@ -204,6 +219,8 @@ func _process(delta: float) -> void:
 		cabin_fan.rotation.y = _fan_spin
 	if is_instance_valid(_climate_label):
 		_emit_climate()
+	if is_instance_valid(_speed_label):
+		_speed_label.text = "سرعت: %d km/h" % int(absf(_vehicle_speed) * 3.6)
 
 func _animate_rotation(part: Node3D, target_rotation: Vector3) -> void:
 	var tween := create_tween()
@@ -226,6 +243,9 @@ func set_throttle(value: bool) -> void:
 func set_brake(value: bool) -> void:
 	_brake = value
 
+func set_parking_brake(value: bool) -> void:
+	_parking_brake = value
+
 func set_steering(value: float) -> void:
 	_steer = clampf(value, -1.0, 1.0)
 
@@ -237,7 +257,7 @@ func set_gear(value: int) -> void:
 		if [-1, 0, 1, 2].has(value):
 			_gear = value
 	else:
-		_gear = clampi(value, 1, 5)
+		_gear = clampi(value, -1, 5)
 
 func _create_touch_panel() -> void:
 	var layer := CanvasLayer.new()
@@ -332,9 +352,11 @@ func _create_touch_panel() -> void:
 		gear_select.add_item("D", 1)
 		gear_select.select(0)
 	else:
+		gear_select.add_item("عقب", -1)
+		gear_select.add_item("خلاص", 0)
 		for gear in range(1, 6):
 			gear_select.add_item("دنده %d" % gear, gear)
-		gear_select.select(0)
+		gear_select.select(2)
 	gear_select.item_selected.connect(func(index: int): set_gear(gear_select.get_item_id(index)))
 	gear_row.add_child(gear_select)
 	var clutch_button := Button.new()
@@ -344,14 +366,34 @@ func _create_touch_panel() -> void:
 	clutch_button.visible = transmission_mode == "manual"
 	clutch_button.toggled.connect(func(_pressed: bool): toggle_clutch())
 	gear_row.add_child(clutch_button)
+	_speed_label = Label.new()
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speed_label.text = "سرعت: ۰ km/h"
+	drive_column.add_child(_speed_label)
+	_add_button_row(drive_column, [
+		["استارت / خاموش", func(): toggle_engine()],
+		["ترمز دستی", func(): set_parking_brake(not _parking_brake)]
+	])
 	var pedal_row := HBoxContainer.new()
 	drive_column.add_child(pedal_row)
 	_add_hold_button(pedal_row, "گاز", func(v: bool): set_throttle(v))
 	_add_hold_button(pedal_row, "ترمز", func(v: bool): set_brake(v))
-	var steer_row := HBoxContainer.new()
-	drive_column.add_child(steer_row)
-	_add_hold_button(steer_row, "فرمان چپ", func(v: bool): set_steering(-1.0 if v else 0.0))
-	_add_hold_button(steer_row, "فرمان راست", func(v: bool): set_steering(1.0 if v else 0.0))
+	var steer_title := Label.new()
+	steer_title.text = "فرمان لمسی، با رها کردن به مرکز برمی‌گردد"
+	steer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	drive_column.add_child(steer_title)
+	_steering_slider = HSlider.new()
+	_steering_slider.min_value = -1.0
+	_steering_slider.max_value = 1.0
+	_steering_slider.step = 0.01
+	_steering_slider.value = 0.0
+	_steering_slider.custom_minimum_size = Vector2(280, 28)
+	_steering_slider.value_changed.connect(func(value: float): set_steering(value))
+	_steering_slider.drag_ended.connect(func(_changed: bool):
+		_steering_slider.value = 0.0
+		set_steering(0.0)
+	)
+	drive_column.add_child(_steering_slider)
 	_emit_climate()
 
 func _add_hold_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
