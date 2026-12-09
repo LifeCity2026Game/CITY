@@ -25,8 +25,8 @@ func _build_map_ui() -> void:
 	add_child(layer)
 	var open_button := Button.new()
 	open_button.text = "نقشه شهر"
-	open_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	open_button.position = Vector2(-190, 18)
+	open_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	open_button.position = Vector2(18, 18)
 	open_button.custom_minimum_size = Vector2(172, 48)
 	layer.add_child(open_button)
 
@@ -180,18 +180,23 @@ func _build_route_preview() -> void:
 	_route_points.append(start)
 	# Preview follows the existing street-grid axes. It is not yet a road-graph
 	# pathfinder and should not be presented as turn-by-turn navigation.
-	var nearest_x := ROAD_GRID[0]
-	var nearest_z := ROAD_GRID[0]
+	var start_road_x := ROAD_GRID[0]
+	var start_road_z := ROAD_GRID[0]
+	var destination_road_x := ROAD_GRID[0]
+	var destination_road_z := ROAD_GRID[0]
 	for value in ROAD_GRID:
-		if absf(value - start.x) < absf(nearest_x - start.x):
-			nearest_x = value
-		if absf(value - _selected_destination.x) < absf(nearest_x - _selected_destination.x):
-			nearest_x = value
-		if absf(value - start.z) < absf(nearest_z - start.z):
-			nearest_z = value
-	_route_points.append(Vector3(nearest_x, 0, start.z))
-	_route_points.append(Vector3(nearest_x, 0, _selected_destination.z))
-	_route_points.append(Vector3(_selected_destination.x, 0, _selected_destination.z))
+		if absf(value - start.x) < absf(start_road_x - start.x):
+			start_road_x = value
+		if absf(value - start.z) < absf(start_road_z - start.z):
+			start_road_z = value
+		if absf(value - _selected_destination.x) < absf(destination_road_x - _selected_destination.x):
+			destination_road_x = value
+		if absf(value - _selected_destination.z) < absf(destination_road_z - _selected_destination.z):
+			destination_road_z = value
+	_route_points.append(Vector3(start_road_x, 0, start.z))
+	_route_points.append(Vector3(start_road_x, 0, destination_road_z))
+	_route_points.append(Vector3(destination_road_x, 0, destination_road_z))
+	_route_points.append(Vector3(_selected_destination.x, 0, destination_road_z))
 	_route_points.append(_selected_destination)
 
 func _confirm_destination() -> void:
