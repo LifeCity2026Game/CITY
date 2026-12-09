@@ -73,6 +73,11 @@ func void_deed(deed_id: String, owner_id: String, reason: String) -> bool:
 		return false
 	deed["void"] = true
 	deed["void_reason"] = reason
+	for offer_id in _offers:
+		var offer: Dictionary = _offers[offer_id]
+		if String(offer.get("deed_id","")) == deed_id and String(offer.get("status","")) == "pending":
+			offer["status"] = "cancelled_voided"
+			_offers[offer_id] = offer
 	var history: Array = deed.get("history", [])
 	history.append({"day": _current_day(), "action": "ابطال سند", "actor": owner_id, "reason": reason})
 	deed["history"] = history
@@ -127,7 +132,7 @@ func accept_transfer(transfer_id: String, accepting_citizen_id: String) -> bool:
 	if not _deeds.has(deed_id):
 		return false
 	var deed: Dictionary = _deeds[deed_id]
-	if bool(deed.get("locked", false)) or String(deed.get("owner", "")) != String(offer.get("from", "")):
+	if bool(deed.get("locked", false)) or bool(deed.get("void", false)) or String(deed.get("owner", "")) != String(offer.get("from", "")):
 		return false
 	var previous_owner := String(deed["owner"])
 	deed["owner"] = accepting_citizen_id
