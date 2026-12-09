@@ -162,13 +162,19 @@ func _open_ministry() -> void:
 
 func _open_bank() -> void:
 	if _is_creator() and _economy != null:
-		_economy.open_panel()
-		_set_status("پنل بانک باز شد. کنترل مجوزها در سامانه مالی انجام می‌شود.")
+		if _economy.has_method("open_panel_to_action"):
+			_economy.open_panel_to_action("موجودی")
+		else:
+			_economy.open_panel()
+		_set_status("بخش عملیات حساب بانکی باز شد.")
 
 func _open_central_bank() -> void:
 	if _is_creator() and _economy != null:
-		_economy.open_panel()
-		_set_status("پنل مالی باز شد؛ بخش عملیات بانک مرکزی در همین سامانه قرار دارد.")
+		if _economy.has_method("open_panel_to_action"):
+			_economy.open_panel_to_action("فهرست حساب‌های بانک مرکزی")
+		else:
+			_economy.open_panel()
+		_set_status("بخش عملیات بانک مرکزی باز شد.")
 
 func _open_army() -> void:
 	if _is_creator() and _army != null:
@@ -177,18 +183,27 @@ func _open_army() -> void:
 
 func _open_role_assignment() -> void:
 	if _is_creator() and _services != null:
-		_services.open_panel()
-		_set_status("سامانه خدمات شهروندی باز شد؛ انتصاب مقام از بخش مدیریت نقش‌ها انجام می‌شود.")
+		if _services.has_method("open_panel_to_action"):
+			_services.open_panel_to_action("انتصاب نقش به شهروند")
+		else:
+			_services.open_panel()
+		_set_status("بخش انتصاب نقش به شهروند باز شد.")
 
 func _open_prison() -> void:
 	if _is_creator() and _economy != null:
-		_economy.open_panel()
-		_set_status("سوابق و ابزارهای زندان در پنل مالی/چک‌ها قرار دارند؛ پنل مستقل زندان هنوز جدا نشده است.")
+		if _economy.has_method("open_panel_to_action"):
+			_economy.open_panel_to_action("سوابق زندان")
+		else:
+			_economy.open_panel()
+		_set_status("بخش سوابق و مدیریت احکام زندان باز شد.")
 
 func _open_city_hall() -> void:
 	if _is_creator() and _services != null:
-		_services.open_panel()
-		_set_status("پنل خدمات و شهرداری باز شد.")
+		if _services.has_method("open_panel_to_action"):
+			_services.open_panel_to_action("ثبت خرابی شهری")
+		else:
+			_services.open_panel()
+		_set_status("بخش شهرداری و گزارش‌های شهری باز شد.")
 
 func _set_status(message: String) -> void:
 	if is_instance_valid(_status):
