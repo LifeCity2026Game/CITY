@@ -23,6 +23,24 @@ func _run() -> void:
 	if vehicle_list.size() != 9:
 		_fail("Expected nine showroom vehicles, found %d" % vehicle_list.size())
 		return
+	for index in [0, 6, 7, 8]:
+		if bool(vehicle_list[index].get_meta("can_purchase_vehicle", true)):
+			_fail("A vehicle without its requested model file was incorrectly enabled for purchase")
+			return
+	var purchase_car: Node3D = vehicle_list[1]
+	if not bool(game.call("purchase_vehicle", purchase_car, "1234")):
+		_fail("Vehicle purchase and deed registration failed")
+		return
+	var ownership := game.get_node_or_null("OwnershipRegistry")
+	var purchase_deed := ownership.get_deed(String(purchase_car.get_meta("vehicle_deed_id", "")))
+	if String(purchase_deed.get("kind", "")) != "vehicle" or String(purchase_deed.get("owner", "")) != "PLAYER-001":
+		_fail("Vehicle ownership deed was not recorded")
+		return
+	var player_for_spawn := game.get_node_or_null("Player") as CharacterBody3D
+	player_for_spawn.global_position = Vector3.ZERO
+	if not bool(game.call("spawn_owned_vehicle", purchase_car)):
+		_fail("Owned vehicle could not be spawned from the garage")
+		return
 	var car: LifeCityVehicleSystems = vehicle_list[0] as LifeCityVehicleSystems
 	if not car.has_method("set_driver_mode") or not car.has_method("set_steering"):
 		_fail("Vehicle interaction controller is not attached")
