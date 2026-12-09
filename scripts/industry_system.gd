@@ -145,6 +145,10 @@ func _find_factory(factory_id: String) -> Dictionary:
 			return factory
 	return {}
 
+func open_panel() -> void:
+	_panel.visible = true
+	_show_selected_report()
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "IndustryUI"
