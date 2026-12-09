@@ -1,4 +1,4 @@
-extends Node3D
+extends CharacterBody3D
 class_name LifeCityVehicleSystems
 ## Reusable interactive controls for LIFE CITY vehicles.
 
