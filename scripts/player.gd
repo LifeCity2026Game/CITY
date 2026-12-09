@@ -13,6 +13,9 @@ var walk_phase := 0.0
 var dragging_camera := false
 var is_driving := false
 var vehicle_first_person := false
+var _camera_target_position := Vector3(0, 4.0, 10.5)
+var _camera_target_pitch := deg_to_rad(-15.0)
+var _camera_target_yaw := 0.0
 
 func _ready() -> void:
 	_build_humanoid()
@@ -22,6 +25,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 4.0, 10.5)
 	camera_pivot.add_child(camera)
+	camera.fov = 78.0
 	camera.near = 0.05
 	camera.far = 600.0
 	camera.current = true
@@ -118,12 +122,13 @@ func set_vehicle_camera(first_person: bool) -> void:
 	vehicle_first_person = first_person
 	if not is_instance_valid(camera) or not is_instance_valid(camera_pivot):
 		return
+	_camera_target_yaw = 0.0
 	if first_person:
-		camera.position = Vector3(0.0, 0.06, -0.34)
-		camera_pivot.rotation = Vector3.ZERO
+		_camera_target_position = Vector3(0.0, 0.10, -0.38)
+		_camera_target_pitch = 0.0
 	else:
-		camera.position = Vector3(0.0, 4.0, 10.5)
-		camera_pivot.rotation.x = deg_to_rad(-15.0)
+		_camera_target_position = Vector3(0.0, 2.45, 6.8)
+		_camera_target_pitch = deg_to_rad(-10.0)
 
 func set_mobile_axis(axis: String, pressed: bool) -> void:
 	match axis:
@@ -132,13 +137,18 @@ func set_mobile_axis(axis: String, pressed: bool) -> void:
 		"forward": mobile_direction.y = 1.0 if pressed else 0.0
 		"back": mobile_direction.y = -1.0 if pressed else 0.0
 
+func _process(delta: float) -> void:
+	if is_instance_valid(camera) and is_instance_valid(camera_pivot):
+		camera.position = camera.position.lerp(_camera_target_position, clampf(delta * 8.0, 0.0, 1.0))
+		camera_pivot.rotation.x = lerp_angle(camera_pivot.rotation.x, _camera_target_pitch, clampf(delta * 8.0, 0.0, 1.0))
+		camera_pivot.rotation.y = lerp_angle(camera_pivot.rotation.y, _camera_target_yaw, clampf(delta * 8.0, 0.0, 1.0))
+
 func _unhandled_input(event: InputEvent) -> void:
 	var viewport_width := get_viewport().get_visible_rect().size.x
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# A camera gesture must begin on the right half of the screen.
-			# The joystick finger on the left can never take control of the camera.
-			if not is_driving and event.position.x >= viewport_width * 0.48:
+			# Camera gestures start on the right half; the left half stays dedicated to movement.
+			if event.position.x >= viewport_width * 0.48:
 				camera_touch_id = event.index
 		elif event.index == camera_touch_id:
 			camera_touch_id = -1
@@ -151,11 +161,13 @@ func _apply_camera_drag(relative_motion: Vector2) -> void:
 	# Clamp each event and use a conservative sensitivity to prevent runaway spins.
 	var drag := relative_motion.limit_length(18.0)
 	camera_pivot.rotation.y = wrapf(camera_pivot.rotation.y - drag.x * camera_sensitivity, -PI, PI)
+	_camera_target_yaw = camera_pivot.rotation.y
 	camera_pivot.rotation.x = clampf(
 		camera_pivot.rotation.x - drag.y * camera_sensitivity,
 		deg_to_rad(-35.0),
 		deg_to_rad(28.0)
 	)
+	_camera_target_pitch = camera_pivot.rotation.x
 
 func _physics_process(delta: float) -> void:
 	if is_driving:
