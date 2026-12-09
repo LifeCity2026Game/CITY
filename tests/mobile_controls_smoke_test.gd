@@ -382,9 +382,9 @@ func _run_checks() -> void:
 	if not bool(map_system.get("_has_destination")):
 		_fail("City map search could not find the Central Bank")
 		return
-	var map_button := map_system.get_node_or_null("CityCommandMapUI/Button") as Button
-	if map_button == null or map_button.position.x < 0.0:
-		_fail("City map launcher is missing or overlaps the creator launcher")
+	var map_button := map_system.get_node_or_null("CityCommandMapUI/OpenMapButton") as Button
+	if map_button == null or map_button.offset_left < 0.0 or map_button.offset_right > 190.0:
+		_fail("City map launcher is missing or outside its reserved mobile header area")
 		return
 	var army_launcher := game.get_node_or_null("ArmyCommandSystem/ArmyCommandUI/Button") as Button
 	var creator_launcher := game.get_node_or_null("CreatorPanel").get("_open_button") as Button
