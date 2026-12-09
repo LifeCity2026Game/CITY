@@ -117,6 +117,10 @@ func _save_state() -> void:
 	cfg.set_value("city", "last_payroll_day", _last_payroll_day)
 	cfg.save(SAVE_PATH)
 
+func open_panel() -> void:
+	_panel.visible = true
+	_refresh_status()
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "CityServicesUI"
