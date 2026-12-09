@@ -54,6 +54,9 @@ jobs:
           wget -q "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/main/models/Textures/colormap.png" -O assets/kenney_city/Textures/colormap.png
           test -s assets/kenney_city/Textures/colormap.png
 
+      - name: Download listed free civilian and shop GLB assets
+        run: bash scripts/download_free_assets.sh
+
       - name: Check Godot project
         run: |
           godot --version
