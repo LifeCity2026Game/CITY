@@ -386,11 +386,11 @@ func _run_checks() -> void:
 	if map_button == null or map_button.offset_left < 0.0 or map_button.offset_right > 190.0:
 		_fail("City map launcher is missing or outside its reserved mobile header area")
 		return
-	var army_launcher := game.get_node_or_null("ArmyCommandSystem/ArmyCommandUI/Button") as Button
+	var army_launcher := game.get_node_or_null("ArmyCommandSystem/ArmyCommandUI/OpenArmyButton") as Button
 	var creator_launcher := game.get_node_or_null("CreatorPanel").get("_open_button") as Button
 	var camera_launcher := game.get("vehicle_camera_button") as Button
-	if army_launcher == null or army_launcher.position.y < 60.0 or army_launcher.position.y > 100.0:
-		_fail("Army launcher is outside the visible mobile header area")
+	if army_launcher == null or army_launcher.offset_left < 0.0 or army_launcher.offset_top < 60.0 or army_launcher.offset_top > 100.0 or army_launcher.offset_right > 190.0:
+		_fail("Army launcher is missing or outside its reserved mobile header area")
 		return
 	if creator_launcher == null or creator_launcher.anchor_left != 0.0 or creator_launcher.offset_left < 190.0:
 		_fail("Creator launcher overlaps the map or army controls")
