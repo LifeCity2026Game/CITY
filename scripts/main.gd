@@ -25,6 +25,7 @@ var vehicle_entry_button: Button
 var vehicle_camera_button: Button
 var phone_hud_button: Button
 
+const VEHICLE_PRICES := [1250000, 950000, 4800000, 3600000, 18000000, 22000000, 420000, 480000, 350000]
 const VEHICLES := [
 	{"name":"DENA PLUS","kind":"sedan","transmission":"manual","length":4.6,"width":1.78,"height":1.48,"color":Color(0.12,0.22,0.34)},
 	{"name":"PEUGEOT 207","kind":"hatchback","transmission":"manual","length":4.0,"width":1.75,"height":1.48,"color":Color(0.72,0.12,0.10),"asset_path":"res://assets/vehicles/2010_peugeot_207_rc_s1.glb"},
@@ -72,10 +73,11 @@ func _ready() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_build_opencity_world()
 	_build_player()
-	_build_vehicle_showroom()
 	_build_economy_system()
 	_build_citizen_registry()
 	_build_ownership_registry()
+	_build_vehicle_showroom()
+	_restore_vehicle_ownership()
 	_build_city_services()
 	_build_industry_system()
 	_build_building_interaction()
@@ -619,6 +621,9 @@ func _build_vehicle_showroom() -> void:
 		var data: Dictionary = VEHICLES[i]
 		var car := Node3D.new()
 		car.name = String(data.name).replace(" ","_")
+		car.set_meta("vehicle_price", VEHICLE_PRICES[i])
+		car.set_meta("vehicle_asset_path", String(data.get("asset_path", "")))
+		car.set_meta("can_purchase_vehicle", not String(data.get("asset_path", "")).is_empty())
 		car.position = Vector3(-16.0 + float(i % 3) * 8.0, 0.0, -72.0 + float(i / 3) * 7.0)
 		car.set_script(VEHICLE_SYSTEMS_SCRIPT)
 		_build_car_model(car, data)
@@ -781,8 +786,63 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 	car.set("show_touch_panel", show_controls)
 
 func _format_price(index: int) -> String:
-	var prices := ["1,250,000","950,000","4,800,000","3,600,000","18,000,000","22,000,000","420,000","480,000","350,000"]
-	return prices[index] + " $"
+	return String.num_int64(VEHICLE_PRICES[index]) + " سکه"
+
+func _restore_vehicle_ownership() -> void:
+	var ownership := get_node_or_null("OwnershipRegistry")
+	if ownership == null or not ownership.has_method("get_all_deeds"):
+		return
+	for deed in ownership.get_all_deeds():
+		if String(deed.get("kind", "")) != "vehicle" or bool(deed.get("void", false)):
+			continue
+		var description: Dictionary = deed.get("description", {})
+		var vehicle_name := String(description.get("vehicle_name", ""))
+		for car in vehicles:
+			if car.name == vehicle_name and String(deed.get("owner", "")) == "PLAYER-001":
+				car.set_meta("vehicle_deed_id", String(deed.get("id", "")))
+				car.set_meta("vehicle_owner_id", "PLAYER-001")
+
+func purchase_vehicle(car: Node3D, pin: String) -> bool:
+	if not is_instance_valid(car) or not bool(car.get_meta("can_purchase_vehicle", false)):
+		return false
+	if not String(car.get_meta("vehicle_deed_id", "")).is_empty():
+		return false
+	var economy := get_node_or_null("EconomySystem")
+	var ownership := get_node_or_null("OwnershipRegistry")
+	if economy == null or ownership == null:
+		return false
+	var account_id := String(economy.get_active_account_id())
+	var price := int(car.get_meta("vehicle_price", 0))
+	if account_id.is_empty() or price <= 0:
+		return false
+	if not economy.purchase(account_id, price, pin, "خرید خودرو " + car.name):
+		return false
+	var deed_id := String(ownership.register_deed("vehicle", "PLAYER-001", {
+		"vehicle_name": car.name,
+		"name": car.name,
+		"price": price,
+		"model_asset": String(car.get_meta("vehicle_asset_path", ""))
+	}))
+	if deed_id.is_empty():
+		return false
+	car.set_meta("vehicle_deed_id", deed_id)
+	car.set_meta("vehicle_owner_id", "PLAYER-001")
+	return true
+
+func spawn_owned_vehicle(car: Node3D) -> bool:
+	if not is_instance_valid(car) or not is_instance_valid(player) or is_instance_valid(current_vehicle):
+		return false
+	var ownership := get_node_or_null("OwnershipRegistry")
+	var deed_id := String(car.get_meta("vehicle_deed_id", ""))
+	if ownership == null or deed_id.is_empty():
+		return false
+	var deed: Dictionary = ownership.get_deed(deed_id)
+	if deed.is_empty() or bool(deed.get("void", false)) or bool(deed.get("locked", false)) or String(deed.get("owner", "")) != "PLAYER-001":
+		return false
+	car.global_position = player.global_position + player.global_transform.basis * Vector3(0.0, 0.0, -6.0)
+	car.global_position.y = 0.08
+	car.global_rotation.y = player.global_rotation.y
+	return true
 
 func _build_car_model(root: Node3D, data: Dictionary) -> void:
 	var asset_path := String(data.get("asset_path", ""))
