@@ -1,0 +1,76 @@
+extends SceneTree
+
+func _fail(message: String) -> void:
+	push_error("LIFE_CITY_VEHICLE_TEST_FAIL: " + message)
+	quit(1)
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		_fail("Main scene did not load")
+		return
+	var game := packed.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	if not game.has_method("_toggle_vehicle_entry"):
+		_fail("Vehicle entry controller is missing")
+		return
+	if game.vehicles.size() != 9:
+		_fail("Expected nine showroom vehicles, found %d" % game.vehicles.size())
+		return
+	var car: Node3D = game.vehicles[0]
+	if not car.has_method("set_driver_mode") or not car.has_method("set_steering"):
+		_fail("Vehicle interaction controller is not attached")
+		return
+	if car.get("steering_wheel") == null or car.get("wheel_nodes").is_empty():
+		_fail("Cockpit steering wheel or wheel pivots are missing")
+		return
+	car.set_driver_mode(true)
+	car.toggle_engine()
+	car.set_gear(1)
+	car.toggle_clutch()
+	car.set_throttle(true)
+	car.set_steering(0.75)
+	await create_timer(0.65).timeout
+	if float(car.get("_vehicle_speed")) <= 0.1:
+		_fail("Accelerator did not move the vehicle")
+		return
+	if absf((car.get("steering_wheel") as Node3D).rotation.z) < 0.05:
+		_fail("Steering input did not rotate the cockpit wheel")
+		return
+	car.set_throttle(false)
+	car.set_brake(true)
+	await create_timer(0.5).timeout
+	if float(car.get("_vehicle_speed")) > 2.0:
+		_fail("Brake did not reduce vehicle speed")
+		return
+	car.set_brake(false)
+	car.set_gear(-1)
+	car.set_throttle(true)
+	await create_timer(0.5).timeout
+	if float(car.get("_vehicle_speed")) >= 0.0:
+		_fail("Manual reverse gear did not produce reverse movement")
+		return
+	car.set_throttle(false)
+	car.set_driver_mode(false)
+	var player := game.get_node_or_null("Player")
+	player.global_position = car.global_position + Vector3(0, 0, 3)
+	game.call("_toggle_vehicle_entry")
+	if game.current_vehicle != car or not player.is_driving:
+		_fail("Player could not board a nearby vehicle")
+		return
+	player.toggle_vehicle_camera()
+	if not player.vehicle_first_person:
+		_fail("First-person driving camera did not activate")
+		return
+	game.call("_toggle_vehicle_entry")
+	if game.current_vehicle != null or player.is_driving:
+		_fail("Player could not exit the vehicle")
+		return
+	print("LIFE_CITY_VEHICLE_DRIVING_SMOKE_TEST_PASS")
+	game.queue_free()
+	quit(0)
