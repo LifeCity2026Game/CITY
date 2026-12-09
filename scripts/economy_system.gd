@@ -27,6 +27,7 @@ var _account_owner := "بازیکن"
 var _pin_salt := ""
 var _is_creator := false
 var _panel: PanelContainer
+var _panel_scroll: ScrollContainer
 var _status: Label
 var _account_picker: OptionButton
 var _amount_input: LineEdit
@@ -726,6 +727,26 @@ func open_panel() -> void:
 	_panel.visible = true
 	_refresh_balance()
 
+func open_panel_to_action(action_label: String) -> void:
+	open_panel()
+	call_deferred("_scroll_to_action", action_label)
+
+func _scroll_to_action(action_label: String) -> void:
+	if not is_instance_valid(_panel_scroll):
+		return
+	var target := _find_action_button(_panel, action_label)
+	if target != null:
+		_panel_scroll.ensure_control_visible(target)
+
+func _find_action_button(root: Node, action_label: String) -> Button:
+	for child in root.get_children():
+		if child is Button and (child as Button).text == action_label:
+			return child as Button
+		var nested := _find_action_button(child, action_label)
+		if nested != null:
+			return nested
+	return null
+
 func _build_economy_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "EconomyUI"
@@ -734,6 +755,7 @@ func _build_economy_ui() -> void:
 	open_button.text = "بانک و اقتصاد"
 	open_button.position = Vector2(18, 74)
 	open_button.custom_minimum_size = Vector2(190, 48)
+	open_button.visible = false
 	layer.add_child(open_button)
 	_panel = PanelContainer.new()
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -743,9 +765,17 @@ func _build_economy_ui() -> void:
 	_panel.offset_bottom = -28
 	_panel.visible = false
 	layer.add_child(_panel)
+	_panel_scroll = ScrollContainer.new()
+	_panel_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel_scroll.offset_left = 10
+	_panel_scroll.offset_top = 10
+	_panel_scroll.offset_right = -10
+	_panel_scroll.offset_bottom = -10
+	_panel.add_child(_panel_scroll)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 6)
-	_panel.add_child(column)
+	_panel_scroll.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var heading := Label.new()
