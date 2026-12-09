@@ -45,7 +45,7 @@ func _has_selected_branch_access() -> bool:
 	var services := get_parent().get_node_or_null("CityServices")
 	if services == null:
 		return false
-	if services.has_role("PLAYER-001", "فرمانده ارتش"):
+	if services.has_permission("PLAYER-001", "army.command") or services.has_role("PLAYER-001", "فرمانده ارتش"):
 		return true
 	var selected_branch := _branch_picker.get_item_text(_branch_picker.selected)
 	return services.has_role("PLAYER-001", String(BRANCH_ROLE_MAP.get(selected_branch, "")))
