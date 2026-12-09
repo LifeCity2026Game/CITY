@@ -191,8 +191,9 @@ func _show_details(citizen_id: String) -> void:
 	var account_id := String(p.get("account_id", ""))
 	var account_lines: Array[String] = []
 	var transaction_lines: Array[String] = []
+	var account_ids: Array[String] = []
 	if _economy != null:
-		var account_ids: Array[String] = _economy.get_account_ids_for_owner(citizen_id)
+		account_ids = _economy.get_account_ids_for_owner(citizen_id)
 		for named_account_id in _economy.get_account_ids_for_owner(String(p.get("name", citizen_id))):
 			if not account_ids.has(named_account_id):
 				account_ids.append(named_account_id)
