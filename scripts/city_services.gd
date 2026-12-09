@@ -94,6 +94,10 @@ var _marriage_records: Array = []
 var _property_transfers: Array = []
 var _orders: Array = []
 var _maintenance_requests: Array = []
+var _check_purchases: Array = []
+var _payment_mode: OptionButton
+var _check_code: LineEdit
+var _active_check_id := ""
 var _panel: PanelContainer
 var _status: Label
 var _pin: LineEdit
@@ -115,6 +119,8 @@ func _ready() -> void:
 	_registry = get_parent().get_node_or_null("CitizenRegistry")
 	_ownership = get_parent().get_node_or_null("OwnershipRegistry")
 	_load_state()
+	if _economy != null and _economy.has_signal("check_status_changed"):
+		_economy.check_status_changed.connect(_on_check_status_changed)
 	_build_ui()
 	_last_payroll_day = maxi(_last_payroll_day, int(_economy.game_day) if _economy != null else 1)
 
@@ -165,6 +171,7 @@ func _load_state() -> void:
 		_property_transfers = cfg.get_value("city", "property_transfers", [])
 		_orders = cfg.get_value("city", "orders", [])
 		_maintenance_requests = cfg.get_value("city", "maintenance_requests", [])
+		_check_purchases = cfg.get_value("city", "check_purchases", [])
 		_delivered_inventory = cfg.get_value("city", "delivered_inventory", [])
 		_purchased_inventory = cfg.get_value("city", "purchased_inventory", [])
 		_last_payroll_day = int(cfg.get_value("city", "last_payroll_day", 1))
@@ -184,6 +191,7 @@ func _save_state() -> void:
 	cfg.set_value("city", "property_transfers", _property_transfers)
 	cfg.set_value("city", "orders", _orders)
 	cfg.set_value("city", "maintenance_requests", _maintenance_requests)
+	cfg.set_value("city", "check_purchases", _check_purchases)
 	cfg.set_value("city", "delivered_inventory", _delivered_inventory)
 	cfg.set_value("city", "purchased_inventory", _purchased_inventory)
 	cfg.set_value("city", "last_payroll_day", _last_payroll_day)
@@ -250,6 +258,13 @@ func _build_ui() -> void:
 	_target.placeholder_text = "شناسه شهروند / کد انتقال"
 	_target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inputs.add_child(_target)
+	_payment_mode = OptionButton.new()
+	_payment_mode.add_item("پرداخت نقدی")
+	_payment_mode.add_item("پرداخت با چک")
+	root.add_child(_payment_mode)
+	_check_code = LineEdit.new()
+	_check_code.placeholder_text = "کد چک بانکی (برای پرداخت چکی)"
+	root.add_child(_check_code)
 	_citizen_picker = OptionButton.new()
 	_citizen_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_citizen_picker.item_selected.connect(func(index: int): _target.text = String(_citizen_picker.get_item_metadata(index)))
@@ -344,6 +359,101 @@ func get_sim_count(owner: String) -> int:
 		return _sim_cards.size()
 	return 0
 
+func _checkout(amount: int, item_name: String) -> bool:
+	_active_check_id = ""
+	if _payment_mode == null or _payment_mode.selected == 0:
+		return _purchase(amount, item_name)
+	if _check_code.text.strip_edges().is_empty() or _economy == null:
+		return false
+	var check_id := _check_code.text.strip_edges()
+	if not _economy.use_check(check_id, amount, item_name):
+		return false
+	_active_check_id = check_id
+	return true
+
+func _track_check_purchase(kind: String, metadata: Dictionary) -> void:
+	if _active_check_id.is_empty():
+		return
+	_check_purchases.append({"check_id":_active_check_id,"kind":kind,"metadata":metadata.duplicate(true),"status":"در انتظار وصول"})
+	_save_state()
+
+func _on_check_status_changed(check_id: String, status: String) -> void:
+	if status == "برگشتی":
+		_confiscate_check_purchases(check_id)
+		return
+	for i in range(_check_purchases.size()):
+		var record: Dictionary = _check_purchases[i]
+		if String(record.get("check_id","")) == check_id and String(record.get("status","")) == "در انتظار وصول":
+			record["status"] = status
+			_check_purchases[i] = record
+	_save_state()
+
+func _confiscate_check_purchases(check_id: String) -> void:
+	var industry := get_parent().get_node_or_null("IndustrySystem")
+	for i in range(_check_purchases.size()):
+		var record: Dictionary = _check_purchases[i]
+		if String(record.get("check_id","")) != check_id or String(record.get("status","")) != "در انتظار وصول":
+			continue
+		var metadata: Dictionary = record.get("metadata",{})
+		match String(record.get("kind","")):
+			"property":
+				var deed_id := String(metadata.get("deed_id",""))
+				for property_index in range(_properties.size()-1,-1,-1):
+					var property: Dictionary = _properties[property_index]
+					if String(property.get("ledger_deed_id","")) == deed_id:
+						if _ownership != null:
+							var deed: Dictionary = _ownership.get_deed(deed_id)
+							_ownership.void_deed(deed_id,String(deed.get("owner",_owner_id)),"مصادره به علت چک برگشتی")
+						_properties.remove_at(property_index)
+			"shop":
+				var item_name := String(metadata.get("item",""))
+				var category := String(metadata.get("category",""))
+				var address := String(metadata.get("address",""))
+				if category == "لوازم خانگی" and _furnishings.has(address):
+					var furniture: Array = _furnishings[address]
+					furniture.erase(item_name)
+					_furnishings[address] = furniture
+				else:
+					for inventory_index in range(_purchased_inventory.size()-1,-1,-1):
+						if String(_purchased_inventory[inventory_index].get("name","")) == item_name:
+							_purchased_inventory.remove_at(inventory_index)
+							break
+				if industry != null:
+					industry.return_shop_stock(item_name,category)
+			"order":
+				var order_id := String(metadata.get("order_id",""))
+				for order_index in range(_orders.size()):
+					if String(_orders[order_index].get("id","")) == order_id:
+						_orders[order_index]["status"] = "مصادره‌شده به علت چک برگشتی"
+				for inventory_index in range(_delivered_inventory.size()-1,-1,-1):
+					if String(_delivered_inventory[inventory_index].get("item","")) == String(metadata.get("item","")):
+						_delivered_inventory.remove_at(inventory_index)
+						break
+				if industry != null:
+					industry.return_shop_stock(String(metadata.get("item","")),String(metadata.get("category","")))
+			"sim":
+				var sim_number := String(metadata.get("number",""))
+				for sim_index in range(_sim_cards.size()-1,-1,-1):
+					if String(_sim_cards[sim_index].get("number","")) == sim_number:
+						_sim_cards.remove_at(sim_index)
+				_data_packages.erase(sim_number)
+				if _registry != null:
+					var profile: Dictionary = _registry.get_profile(_owner_id)
+					var phone_numbers: Array = profile.get("phone_numbers",[])
+					phone_numbers.erase(sim_number)
+					_registry.update_citizen_field(_owner_id,"phone_numbers",phone_numbers)
+			"data":
+				var sim_number := String(metadata.get("number",""))
+				_data_packages[sim_number] = maxi(0,int(_data_packages.get(sim_number,0))-int(metadata.get("days",0)))
+		record["status"] = "مصادره‌شده"
+		_check_purchases[i] = record
+	_sync_property_profiles()
+	_save_state()
+	_refresh_property_picker()
+	_refresh_deed_picker()
+	_refresh_sim_picker()
+	_set_status("چک %s برگشت خورد؛ دارایی‌ها و خدمات خریداری‌شده با آن طبق سابقه مصادره شدند." % check_id)
+
 func _active_account() -> String:
 	return "PLAYER-001"
 
@@ -354,12 +464,13 @@ func _purchase(amount: int, item_name: String) -> bool:
 
 func _buy_property() -> void:
 	var p: Dictionary = PROPERTY_CATALOG[_catalog.selected]
-	if _purchase(int(p.price), String(p.name)):
+	if _checkout(int(p.price), String(p.name)):
 		var certificate_id := "DEED-%06d" % (int(Time.get_unix_time_from_system()) % 1000000)
 		var deed_id := ""
 		if _ownership != null:
 			deed_id = _ownership.register_deed("home", _owner_id, {"name":String(p.name),"address":String(p.address),"area_m2":int(p.get("area_m2",0)),"price":int(p.price)})
 		_properties.append({"name":p.name,"address":p.address,"area_m2":int(p.get("area_m2",0)),"price":int(p.price),"purchase_date":Time.get_datetime_string_from_system(),"purchase_day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"furnished":false,"certificate_id":certificate_id,"ledger_deed_id":deed_id,"history":[{"day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"action":"صدور سند اولیه"}]})
+		_track_check_purchase("property",{"deed_id":deed_id,"address":String(p.address)})
 		if _registry != null:
 			_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
 			_registry.update_citizen_field(_owner_id, "home_addresses", _owned_home_addresses())
@@ -430,24 +541,27 @@ func _buy_shop_item() -> void:
 	if industry != null and not industry.has_stock_for_shop_item(String(item.name), String(item.category)):
 		_set_status("موجودی واقعی کارخانه برای این دسته تمام شده است؛ تولید باید فعال و مواد اولیه تأمین شود.")
 		return
-	if not _purchase(int(item.price), String(item.name)):
+	if not _checkout(int(item.price), String(item.name)):
 		_set_status("خرید ناموفق؛ رمز یا موجودی را بررسی کن.")
 		return
 	if industry != null:
 		industry.consume_shop_stock(String(item.name), String(item.category), _owner_id, int(item.price))
 	if String(item.category) == "لوازم خانگی":
 		var property_index := _selected_owned_property_index()
+		var furnishing_address := ""
 		if property_index < 0:
 			_set_status("خرید انجام شد، اما برای ثبت وسیله در خانه باید ملک خودت را انتخاب کنی.")
 			_purchased_inventory.append({"name":String(item.name),"category":String(item.category),"day":int(_economy.game_day)})
 		else:
 			var key := String(_properties[property_index].get("address", ""))
+			furnishing_address = key
 			if not _furnishings.has(key):
 				_furnishings[key] = []
 			_furnishings[key].append(item.name)
 			_properties[property_index]["furnished"] = true
 	else:
 		_purchased_inventory.append({"name":String(item.name),"category":String(item.category),"day":int(_economy.game_day)})
+	_track_check_purchase("shop",{"item":String(item.name),"category":String(item.category),"address":furnishing_address if String(item.category) == "لوازم خانگی" else ""})
 	_save_state()
 	_set_status("خرید %s با موفقیت ثبت شد." % String(item.name))
 
@@ -653,13 +767,14 @@ func _buy_sim() -> void:
 	if _sim_cards.size() >= 6:
 		_set_status("سقف شش سیم‌کارت برای این شهروند تکمیل شده است.")
 		return
-	if not _purchase(500, "سیم‌کارت معمولی"):
+	if not _checkout(500, "سیم‌کارت معمولی"):
 		_set_status("خرید سیم‌کارت ناموفق؛ رمز یا موجودی را بررسی کن.")
 		return
 	var number := "09%09d" % (randi() % 1000000000)
 	while _data_packages.has(number):
 		number = "09%09d" % (randi() % 1000000000)
 	_sim_cards.append({"number":number,"type":"معمولی","active":true,"owner":_owner_id})
+	_track_check_purchase("sim",{"number":number})
 	_data_packages[number] = 0
 	_sim_active = true
 	if _registry != null:
@@ -685,10 +800,11 @@ func _buy_data() -> void:
 		_:
 			_set_status("مدت بسته باید ۱، ۷ یا ۳۰ روز باشد.")
 			return
-	if not _purchase(package_price, "بسته اینترنت %d روزه برای %s" % [days,number]):
+	if not _checkout(package_price, "بسته اینترنت %d روزه برای %s" % [days,number]):
 		_set_status("خرید بسته ناموفق است.")
 		return
 	_data_packages[number] = int(_data_packages.get(number,0)) + days
+	_track_check_purchase("data",{"number":number,"days":days})
 	_data_days = int(_data_packages[number])
 	_save_state()
 	_refresh_sim_picker()
@@ -879,12 +995,14 @@ func _place_order() -> void:
 	if industry != null and not industry.has_stock_for_shop_item(String(item.name), String(item.category)):
 		_set_status("موجودی واقعی کارخانه برای این کالا کافی نیست.")
 		return
-	if not _purchase(int(item.price), "سفارش اینترنتی: " + String(item.name)):
+	if not _checkout(int(item.price), "سفارش اینترنتی: " + String(item.name)):
 		_set_status("سفارش ثبت نشد؛ رمز یا موجودی را بررسی کن.")
 		return
 	if industry != null:
 		industry.consume_shop_stock(String(item.name), String(item.category), _owner_id, int(item.price))
-	_orders.append({"item":item.name,"category":item.category,"account":_active_account(),"placed_day":_economy.game_day if _economy != null else 1,"delivery_day":(_economy.game_day if _economy != null else 1)+1,"status":"در انتظار تحویل"})
+	var order_id := "ORD-%05d" % (_orders.size()+1)
+	_orders.append({"id":order_id,"item":item.name,"category":item.category,"account":_active_account(),"placed_day":_economy.game_day if _economy != null else 1,"delivery_day":(_economy.game_day if _economy != null else 1)+1,"status":"در انتظار تحویل"})
+	_track_check_purchase("order",{"order_id":order_id,"item":String(item.name),"category":String(item.category)})
 	_save_state()
 	_set_status("سفارش ثبت شد؛ تحویل یک روز بازی بعد انجام می‌شود.")
 
