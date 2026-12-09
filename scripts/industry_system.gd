@@ -33,7 +33,7 @@ func _ready() -> void:
 	for factory in FACTORIES:
 		var id := String(factory.id)
 		if not _factories.has(id):
-			_factories[id] = {"stock":0,"production_enabled":false,"manager":"","produced_total":0}
+			_factories[id] = {"stock":0,"production_enabled":false,"manager":"","owner":"","produced_total":0,"purchase_date":""}
 		if not _holdings.has(id):
 			_holdings[id] = {"investment":{},"management":{}}
 	_last_day = int(_economy.game_day) if _economy != null else 1
@@ -123,6 +123,23 @@ func sell_shares(factory_id: String, share_type: String, quantity: int, seller_i
 	_refresh_status("فروش %d سهم %s از %s به مبلغ %d سکه ثبت شد." % [quantity,share_type,String(factory.name),proceeds])
 	return true
 
+func buy_factory(factory_id: String, buyer_id: String, pin: String) -> bool:
+	var factory := _find_factory(factory_id)
+	if factory.is_empty() or not _factories.has(factory_id) or buyer_id.is_empty():
+		return false
+	var state: Dictionary = _factories[factory_id]
+	if not String(state.get("owner","")).is_empty():
+		return false
+	var price := int(factory.get("purchase_price",0))
+	if price <= 0 or _economy == null or not _economy.purchase(buyer_id,price,pin,"خرید مالکیت %s" % String(factory.name)):
+		return false
+	state["owner"] = buyer_id
+	state["purchase_date"] = Time.get_datetime_string_from_system()
+	_factories[factory_id] = state
+	_save_state()
+	_refresh_status("مالکیت %s با قیمت %d سکه به %s واگذار شد." % [String(factory.name),price,buyer_id])
+	return true
+
 func assign_factory_manager(factory_id: String, citizen_id: String) -> bool:
 	if not _creator_authorized or not _factories.has(factory_id) or citizen_id.is_empty():
 		return false
@@ -138,7 +155,7 @@ func set_production(factory_id: String, enabled: bool, citizen_id: String) -> bo
 		return false
 	var state: Dictionary = _factories[factory_id]
 	var manager_shares: Dictionary = _holdings[factory_id]["management"]
-	var permitted := _creator_authorized or String(state.get("manager","")) == citizen_id or int(manager_shares.get(citizen_id,0)) > int(TOTAL_SHARES / 2)
+	var permitted := _creator_authorized or String(state.get("owner","")) == citizen_id or String(state.get("manager","")) == citizen_id or int(manager_shares.get(citizen_id,0)) > int(TOTAL_SHARES / 2)
 	if not permitted:
 		return false
 	state["production_enabled"] = enabled
@@ -160,6 +177,8 @@ func get_factory_report(factory_id: String) -> Dictionary:
 		"production_enabled":bool(state.get("production_enabled",false)),
 		"produced_total":int(state.get("produced_total",0)),
 		"manager":String(state.get("manager","")),
+		"owner":String(state.get("owner","")),
+		"purchase_date":String(state.get("purchase_date","")),
 		"investment_shares":holdings.get("investment",{}).duplicate(true),
 		"management_shares":holdings.get("management",{}).duplicate(true),
 		"investment_price":int(factory.investment_price),
@@ -251,6 +270,9 @@ func _build_ui() -> void:
 	root.add_child(row_b)
 	_add_button(row_b,"روشن‌کردن تولید",func(): _set_selected_production(true))
 	_add_button(row_b,"توقف تولید",func(): _set_selected_production(false))
+	var row_buy := HBoxContainer.new()
+	root.add_child(row_buy)
+	_add_button(row_buy,"خرید مالکیت کارخانه",_buy_selected_factory)
 	var row_c := HBoxContainer.new()
 	root.add_child(row_c)
 	_add_button(row_c,"تعیین مدیر کارخانه",_assign_selected_manager)
@@ -291,6 +313,10 @@ func _sell_selected(share_type: String) -> void:
 func _set_selected_production(enabled: bool) -> void:
 	if not set_production(_selected_factory_id(),enabled,"PLAYER-001"):
 		_refresh_status("دسترسی تولید رد شد؛ فقط مدیر کارخانه، دارنده سهم مدیریتی یا سازنده مجاز است.")
+
+func _buy_selected_factory() -> void:
+	if not buy_factory(_selected_factory_id(),"PLAYER-001",_pin.text):
+		_refresh_status("خرید کارخانه ناموفق بود؛ ممکن است قبلاً مالک داشته باشد یا موجودی کافی نباشد.")
 
 func _assign_selected_manager() -> void:
 	if not assign_factory_manager(_selected_factory_id(),_manager_id.text.strip_edges()):
