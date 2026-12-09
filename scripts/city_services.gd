@@ -98,6 +98,7 @@ var _status: Label
 var _pin: LineEdit
 var _amount: LineEdit
 var _target: LineEdit
+var _citizen_picker: OptionButton
 var _catalog: OptionButton
 var _service: OptionButton
 var _job_picker: OptionButton
@@ -185,6 +186,7 @@ func _save_state() -> void:
 
 func open_panel() -> void:
 	_panel.visible = true
+	_refresh_citizen_picker()
 	_refresh_status()
 
 func _build_ui() -> void:
@@ -231,9 +233,14 @@ func _build_ui() -> void:
 	_pin.custom_minimum_size.x = 110
 	inputs.add_child(_pin)
 	_target = LineEdit.new()
-	_target.placeholder_text = "شناسه شهروند / نام همسر"
+	_target.placeholder_text = "شناسه شهروند / کد انتقال"
 	_target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inputs.add_child(_target)
+	_citizen_picker = OptionButton.new()
+	_citizen_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_citizen_picker.item_selected.connect(func(index: int): _target.text = String(_citizen_picker.get_item_metadata(index)))
+	root.add_child(_citizen_picker)
+	_refresh_citizen_picker()
 	_catalog = OptionButton.new()
 	root.add_child(_catalog)
 	_service = OptionButton.new()
@@ -295,6 +302,18 @@ func _build_ui() -> void:
 		_panel.visible = not _panel.visible
 		_refresh_status()
 	)
+
+func _refresh_citizen_picker() -> void:
+	if not is_instance_valid(_citizen_picker) or _registry == null:
+		return
+	_citizen_picker.clear()
+	for profile in _registry.get_all_profiles():
+		var citizen_id := String(profile.get("id",""))
+		var display_name := String(profile.get("name",citizen_id))
+		var kind := String(profile.get("kind","شهروند"))
+		var index := _citizen_picker.item_count
+		_citizen_picker.add_item("%s | %s | %s" % [display_name,kind,citizen_id])
+		_citizen_picker.set_item_metadata(index,citizen_id)
 
 func get_sim_count(owner: String) -> int:
 	if owner == "بازیکن" or owner == _owner_id:
@@ -551,6 +570,11 @@ func _buy_sim() -> void:
 	_sim_cards.append({"number":number,"type":"معمولی","active":true,"owner":_owner_id})
 	_data_packages[number] = 0
 	_sim_active = true
+	if _registry != null:
+		var profile: Dictionary = _registry.get_profile(_owner_id)
+		var phone_numbers: Array = profile.get("phone_numbers", [])
+		phone_numbers.append(number)
+		_registry.update_citizen_field(_owner_id, "phone_numbers", phone_numbers)
 	_save_state()
 	_refresh_sim_picker()
 	_set_status("سیم‌کارت %s فعال شد. سقف مجاز این شهروند شش سیم‌کارت است." % number)
