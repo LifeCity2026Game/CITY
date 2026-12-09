@@ -93,6 +93,7 @@ var _last_telecom_day := 1
 var _marriage_records: Array = []
 var _property_transfers: Array = []
 var _orders: Array = []
+var _maintenance_requests: Array = []
 var _panel: PanelContainer
 var _status: Label
 var _pin: LineEdit
@@ -163,6 +164,7 @@ func _load_state() -> void:
 		_marriage_records = cfg.get_value("city", "marriages", [])
 		_property_transfers = cfg.get_value("city", "property_transfers", [])
 		_orders = cfg.get_value("city", "orders", [])
+		_maintenance_requests = cfg.get_value("city", "maintenance_requests", [])
 		_delivered_inventory = cfg.get_value("city", "delivered_inventory", [])
 		_purchased_inventory = cfg.get_value("city", "purchased_inventory", [])
 		_last_payroll_day = int(cfg.get_value("city", "last_payroll_day", 1))
@@ -181,6 +183,7 @@ func _save_state() -> void:
 	cfg.set_value("city", "marriages", _marriage_records)
 	cfg.set_value("city", "property_transfers", _property_transfers)
 	cfg.set_value("city", "orders", _orders)
+	cfg.set_value("city", "maintenance_requests", _maintenance_requests)
 	cfg.set_value("city", "delivered_inventory", _delivered_inventory)
 	cfg.set_value("city", "purchased_inventory", _purchased_inventory)
 	cfg.set_value("city", "last_payroll_day", _last_payroll_day)
@@ -286,6 +289,8 @@ func _build_ui() -> void:
 		[["پرداخت حقوق روزانه", func(): _pay_daily_wages(int(_economy.game_day) if _economy != null else 1)],["سوابق ازدواج", _show_marriages]],
 		[["دریافت سیم‌کارت", _buy_sim],["خرید بسته اینترنت", _buy_data]],
 		[["وضعیت مخابرات و سیم‌کارت‌ها", _show_telecom],["اسناد مالکیت", _show_documents]],
+		[["ثبت خرابی شهری", _report_city_issue],["گزارش خرابی‌ها", _show_city_issues]],
+		[["ثبت تعمیر انجام‌شده", _resolve_city_issue],["اعزام گارد ملی (مدیریت شهری)", _dispatch_civic_guard]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
 		[["پنل نقش‌های مدیریتی", _show_roles],["انتصاب نقش به شهروند", _assign_role]],
 		[["لغو نقش انتخاب‌شده", _revoke_role],["گزارش مجوزها", _show_permissions]],
@@ -569,6 +574,61 @@ func _refresh_sim_picker() -> void:
 func _has_active_data() -> bool:
 	var number := _selected_sim_number()
 	return not number.is_empty() and int(_data_packages.get(number,0)) > 0
+
+func _has_city_management_access() -> bool:
+	return _owner_id == "PLAYER-001" or has_permission(_owner_id, "city.maintenance")
+
+func _report_city_issue() -> void:
+	var description := _target.text.strip_edges()
+	if description.is_empty():
+		_set_status("شرح خرابی و محل آن را در کادر شناسه/توضیحات وارد کن.")
+		return
+	var issue_id := "CITY-%05d" % (_maintenance_requests.size() + 1)
+	_maintenance_requests.append({"id":issue_id,"reporter":_owner_id,"description":description,"reported_day":int(_economy.game_day) if _economy != null else 1,"status":"در انتظار تعمیر"})
+	_save_state()
+	_set_status("گزارش خرابی %s برای شهرداری ثبت شد." % issue_id)
+
+func _show_city_issues() -> void:
+	var lines := ["گزارش‌های خرابی و تعمیرات شهری:"]
+	for issue in _maintenance_requests:
+		lines.append("%s | %s | %s | %s" % [String(issue.get("id","")),String(issue.get("description","")),String(issue.get("status","")),str(issue.get("reported_day",0))])
+	_set_status("\n".join(lines))
+
+func _resolve_city_issue() -> void:
+	if not _has_city_management_access():
+		_set_status("ثبت تعمیر فقط برای سازنده یا شهردار مجاز است.")
+		return
+	var issue_id := _target.text.strip_edges()
+	for i in range(_maintenance_requests.size()):
+		var issue: Dictionary = _maintenance_requests[i]
+		if String(issue.get("id","")) != issue_id or String(issue.get("status","")) != "در انتظار تعمیر":
+			continue
+		issue["status"] = "تعمیر شد"
+		issue["resolved_by"] = _owner_id
+		issue["resolved_day"] = int(_economy.game_day) if _economy != null else 1
+		_maintenance_requests[i] = issue
+		_save_state()
+		_set_status("گزارش %s به‌عنوان تعمیرشده ثبت شد." % issue_id)
+		return
+	_set_status("گزارش باز با این شناسه پیدا نشد.")
+
+func _dispatch_civic_guard() -> void:
+	if not _has_city_management_access():
+		_set_status("اعزام گارد ملی فقط با مجوز مدیریت شهری انجام می‌شود.")
+		return
+	var issue_id := _target.text.strip_edges()
+	for i in range(_maintenance_requests.size()):
+		var issue: Dictionary = _maintenance_requests[i]
+		if String(issue.get("id","")) != issue_id or String(issue.get("status","")) != "در انتظار تعمیر":
+			continue
+		issue["status"] = "گارد ملی برای پشتیبانی شهری اعزام شد"
+		issue["guard_dispatched_by"] = _owner_id
+		issue["guard_dispatch_day"] = int(_economy.game_day) if _economy != null else 1
+		_maintenance_requests[i] = issue
+		_save_state()
+		_set_status("گارد ملی برای پشتیبانی و ایمن‌سازی غیررزمی محل گزارش‌شده ثبت شد.")
+		return
+	_set_status("گزارش باز با این شناسه پیدا نشد.")
 
 func _show_telecom() -> void:
 	var lines := ["مخابرات | سیم‌کارت‌های ثبت‌شده:"]
