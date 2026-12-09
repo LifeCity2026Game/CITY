@@ -666,7 +666,7 @@ func _format_money(value: int) -> String:
 func _show_jobs() -> void:
 	var lines := ["درخواست‌های شغلی:"]
 	for j in _job_applications:
-		lines.append("%s | %s | %s سکه در روز" % [String(j.get("citizen","")),String(j.get("job","")),str(j.get("salary",JOB_WAGES.get(String(j.get("job","")),0)))])
+		lines.append("%s | %s | %s | حقوق روزانه %s | روز درخواست %s" % [String(j.get("citizen","")),String(j.get("job","")),String(j.get("status","")),str(j.get("salary",JOB_WAGES.get(String(j.get("job","")),0))),str(j.get("applied_day",j.get("started_day","-")))])
 	_set_status("\n".join(lines))
 
 func _selected_sim_number() -> String:
