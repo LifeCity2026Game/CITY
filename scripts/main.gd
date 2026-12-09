@@ -631,6 +631,7 @@ func _build_vehicle_showroom() -> void:
 		add_child(car)
 		vehicles.append(car)
 		var label := Label3D.new()
+		label.name = "VehicleLabel"
 		label.text = "%s  |  %s" % [data.name, _format_price(i)]
 		label.position = Vector3(0, float(data.height) + 1.0, 0)
 		label.font_size = 22
@@ -801,6 +802,9 @@ func _restore_vehicle_ownership() -> void:
 			if car.name == vehicle_name and String(deed.get("owner", "")) == "PLAYER-001":
 				car.set_meta("vehicle_deed_id", String(deed.get("id", "")))
 				car.set_meta("vehicle_owner_id", "PLAYER-001")
+				var vehicle_label := car.get_node_or_null("VehicleLabel") as Label3D
+				if vehicle_label != null:
+					vehicle_label.text = "%s  |  سنددار" % car.name.replace("_", " ")
 
 func purchase_vehicle(car: Node3D, pin: String) -> bool:
 	if not is_instance_valid(car) or not bool(car.get_meta("can_purchase_vehicle", false)):
@@ -827,6 +831,9 @@ func purchase_vehicle(car: Node3D, pin: String) -> bool:
 		return false
 	car.set_meta("vehicle_deed_id", deed_id)
 	car.set_meta("vehicle_owner_id", "PLAYER-001")
+	var vehicle_label := car.get_node_or_null("VehicleLabel") as Label3D
+	if vehicle_label != null:
+		vehicle_label.text = "%s  |  سنددار" % car.name.replace("_", " ")
 	return true
 
 func spawn_owned_vehicle(car: Node3D) -> bool:
