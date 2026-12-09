@@ -158,6 +158,70 @@ func _run_checks() -> void:
 		_fail("Shareholder ledger did not follow transferred share certificate")
 		return
 
+
+	var management_deed_id := ""
+	for deed in ownership.get_deeds_for_owner("PLAYER-001"):
+		var description: Dictionary = deed.get("description",{})
+		if String(deed.get("kind","")) == "share" and String(description.get("share_type","")) == "management" and not bool(deed.get("void",false)):
+			management_deed_id = String(deed.get("id",""))
+			break
+	if management_deed_id.is_empty() or not ownership.set_deed_locked(management_deed_id,true,"PLAYER-001","آزمون محدودیت فروش"):
+		_fail("Management share deed could not be locked")
+		return
+	if industry.sell_shares("clothing","management",1,"PLAYER-001","1234"):
+		_fail("Locked share certificate was sold")
+		return
+	if not ownership.set_deed_locked(management_deed_id,false,"PLAYER-001","پایان آزمون"):
+		_fail("Management share deed could not be unlocked")
+		return
+	if not industry.sell_shares("clothing","management",1,"PLAYER-001","1234"):
+		_fail("Unlocked management share could not be sold")
+		return
+
+	var maintenance_text := "خرابی چراغ خیابان مرکزی"
+	services._target.text = maintenance_text
+	services._report_city_issue()
+	if services._maintenance_requests.is_empty():
+		_fail("City hall maintenance report was not created")
+		return
+	var maintenance_id := String(services._maintenance_requests[services._maintenance_requests.size()-1].get("id",""))
+	services._target.text = maintenance_id
+	services._resolve_city_issue()
+	if String(services._maintenance_requests[services._maintenance_requests.size()-1].get("status","")) != "تعمیر شد":
+		_fail("City hall could not close a maintenance request")
+		return
+	services._target.text = "خرابی مسیر پیاده‌رو"
+	services._report_city_issue()
+	var guard_issue_id := String(services._maintenance_requests[services._maintenance_requests.size()-1].get("id",""))
+	services._target.text = guard_issue_id
+	services._dispatch_civic_guard()
+	if String(services._maintenance_requests[services._maintenance_requests.size()-1].get("status","")) != "گارد ملی برای پشتیبانی شهری اعزام شد":
+		_fail("Civic guard support request was not recorded")
+		return
+
+	var property_check_account: String = economy.open_account("TEST-PROPERTY-CHECK","1234")
+	if property_check_account.is_empty() or not economy.central_bank_adjust_balance(property_check_account,1000,"آزمون مصادره خرید چکی"):
+		_fail("Property cheque test account could not be prepared")
+		return
+	var property_check: String = String(economy.issue_check(property_check_account,550000,"1234",1,"خانه اقتصادی"))
+	if property_check.is_empty():
+		_fail("Property cheque could not be issued")
+		return
+	services._payment_mode.select(1)
+	services._check_code.text = property_check
+	services._catalog.select(0)
+	var property_count_before := services._properties.size()
+	services._buy_property()
+	if services._properties.size() != property_count_before + 1:
+		_fail("Property purchase with cheque did not complete")
+		return
+	economy.advance_game_day()
+	await process_frame
+	if services._properties.size() != property_count_before:
+		_fail("Property purchased with a returned cheque was not confiscated")
+		return
+	services._payment_mode.select(0)
+
 	var loan_id: String = economy.request_loan("PLAYER-001",1000,"1234",7)
 	if loan_id.is_empty() or not economy.approve_loan(loan_id,"PLAYER-001"):
 		_fail("Bank loan request and approval flow failed")
