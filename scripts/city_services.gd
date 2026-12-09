@@ -146,9 +146,11 @@ func _process(delta: float) -> void:
 		if String(event.get("status","")) == "رزرو شده" and int(event.get("event_day",0)) <= int(_economy.game_day):
 			event["status"] = "در حال برگزاری"
 			_events[event_index] = event
+			changed = true
 		elif String(event.get("status","")) == "در حال برگزاری" and int(event.get("event_day",0)) < int(_economy.game_day):
 			event["status"] = "پایان‌یافته"
 			_events[event_index] = event
+			changed = true
 	for i in range(_orders.size()):
 		var order: Dictionary = _orders[i]
 		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
