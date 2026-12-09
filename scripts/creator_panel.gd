@@ -22,6 +22,12 @@ func _ready() -> void:
 func _is_creator() -> bool:
 	return _economy != null and _economy.is_creator_account()
 
+func is_creator_accessible() -> bool:
+	return _is_creator()
+
+func open_panel() -> void:
+	_open_panel()
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "CreatorPanelUI"
