@@ -98,6 +98,34 @@ func _run_checks() -> void:
 		_fail("Creator could not assign a management role to an NPC")
 		return
 
+	var ownership := game.get_node_or_null("OwnershipRegistry")
+	if ownership == null:
+		_fail("Persistent ownership registry did not initialize")
+		return
+	var deed_id: String = ownership.register_deed("home", "PLAYER-001", {"name":"آزمون ملک","address":"نشانی آزمایشی"})
+	if deed_id.is_empty():
+		_fail("Deed registration failed")
+		return
+	var transfer_id: String = ownership.propose_transfer(deed_id, "PLAYER-001", "NPC-001")
+	if transfer_id.is_empty():
+		_fail("Two-party deed transfer proposal failed")
+		return
+	if ownership.accept_transfer(transfer_id, "PLAYER-002"):
+		_fail("Unintended recipient accepted a deed transfer")
+		return
+	if not ownership.accept_transfer(transfer_id, "NPC-001"):
+		_fail("Intended recipient could not accept a deed transfer")
+		return
+	if String(ownership.get_deed(deed_id).get("owner", "")) != "NPC-001":
+		_fail("Deed owner did not update after accepted transfer")
+		return
+	if not ownership.set_deed_locked(deed_id, true, "PLAYER-001", "آزمون وثیقه"):
+		_fail("Deed lock failed")
+		return
+	if not ownership.propose_transfer(deed_id, "NPC-001", "PLAYER-001").is_empty():
+		_fail("Locked deed was incorrectly transferable")
+		return
+
 	print("LIFE_CITY_BUILDINGS_ECONOMY_INDUSTRY_ROLE_SMOKE_TEST_PASS")
 	game.queue_free()
 	quit(0)
