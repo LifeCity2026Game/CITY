@@ -1,0 +1,79 @@
+name: Build LIFE CITY City Tour Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["experiment/city-tour-world-base"]
+    paths:
+      - "mobile-app/**"
+      - ".github/workflows/build-citytour-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-citytour-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout LIFE CITY
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build City Tour source into offline assets
+        run: |
+          git clone --depth 1 https://github.com/jstrait/city-tour.git /tmp/city-tour
+          cd /tmp/city-tour
+          npm install --no-audit --no-fund
+          npm run build
+          mkdir -p "$GITHUB_WORKSPACE/mobile-app/www"
+          cp -R dist/. "$GITHUB_WORKSPACE/mobile-app/www/"
+          cp LICENSE "$GITHUB_WORKSPACE/mobile-app/THIRD_PARTY_LICENSES.txt"
+
+      - name: Install Capacitor dependencies
+        working-directory: mobile-app
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare branded mobile assets
+        working-directory: mobile-app
+        run: node patch-mobile.mjs
+
+      - name: Generate Android project
+        working-directory: mobile-app
+        run: npx cap add android
+
+      - name: Sync Android project
+        working-directory: mobile-app
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: mobile-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          test -s app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LIFE-CITY-City-Tour-Android-APK
+          path: mobile-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build notices
+        uses: actions/upload-artifact@v4
+        with:
+          name: LIFE-CITY-Third-Party-Notices
+          path: mobile-app/THIRD_PARTY_LICENSES.txt
+          if-no-files-found: error
+          retention-days: 14
