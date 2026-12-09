@@ -133,9 +133,6 @@ func _process(delta: float) -> void:
 		if String(order.get("status", "در انتظار تحویل")) == "در انتظار تحویل" and int(order.get("delivery_day", 0)) <= int(_economy.game_day):
 			order["status"] = "تحویل‌شده"
 			_delivered_inventory.append({"item":String(order.get("item", "سفارش")),"category":String(order.get("category","")),"day":int(_economy.game_day)})
-			var industry := get_parent().get_node_or_null("IndustrySystem")
-			if industry != null:
-				industry.consume_shop_stock(String(order.get("item","")), String(order.get("category","")), String(order.get("account","")), 0)
 			_orders[i] = order
 			changed = true
 	if changed:
@@ -296,6 +293,11 @@ func _build_ui() -> void:
 		_panel.visible = not _panel.visible
 		_refresh_status()
 	)
+
+func get_sim_count(owner: String) -> int:
+	if owner == "بازیکن" or owner == _owner_id:
+		return _sim_cards.size()
+	return 0
 
 func _active_account() -> String:
 	return "PLAYER-001"
