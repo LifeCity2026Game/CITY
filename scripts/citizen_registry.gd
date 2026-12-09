@@ -41,6 +41,9 @@ func register_citizen(citizen_id: String, display_name: String, kind: String, jo
 	_save_profiles()
 	_refresh_list()
 
+func get_profile(citizen_id: String) -> Dictionary:
+	return _profiles.get(citizen_id, {}).duplicate(true)
+
 func register_online_player(player_id: String, display_name: String, job: String = "شهروند", account_id: String = "") -> void:
 	## Call only after the online identity has been verified by the game server.
 	register_citizen(player_id, display_name, "بازیکن آنلاین", job, account_id)
