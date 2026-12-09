@@ -28,6 +28,10 @@ func _ready() -> void:
 	_create_unit()
 	_build_panel()
 
+func open_panel() -> void:
+	_panel.visible = true
+	_update_unit_info("مرکز فرماندهی ارتش")
+
 func _create_unit() -> void:
 	_unit = Node3D.new()
 	_unit.name = "ArmyUnit_Ground_01"
