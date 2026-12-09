@@ -138,8 +138,8 @@ static func _build_cabin(root: Node3D, length: float, width: float, base_y: floa
 		var side_window_group := Node3D.new()
 		side_window_group.name = "LeftWindowGroup" if side < 0.0 else "RightWindowGroup"
 		root.add_child(side_window_group)
-		var x_base := side * (base_half + 0.012)
-		var x_top := side * (roof_half + 0.012)
+		var x_base: float = side * (base_half + 0.012)
+		var x_top: float = side * (roof_half + 0.012)
 		var pillar := MeshInstance3D.new()
 		pillar.name = "A_Pillar"
 		var pillar_mesh := BoxMesh.new()
@@ -182,7 +182,7 @@ static func _build_wheels(root: Node3D, length: float, width: float, kind: Strin
 		for wheel_index in range(2):
 			var z_factor := -0.32 if wheel_index == 0 else 0.32
 			var z := length * z_factor
-			var x := side * (width * 0.5 + 0.025)
+			var x: float = side * (width * 0.5 + 0.025)
 			var wheel_root := Node3D.new()
 			wheel_root.name = "Wheel_%s_%s" % ["Front" if wheel_index == 0 else "Rear", "Left" if side < 0.0 else "Right"]
 			wheel_root.position = Vector3(x, radius + 0.05, z)
@@ -354,7 +354,7 @@ static func _build_dena_plus_cabin_details(root: Node3D, length: float, width: f
 	_add_box(root, "Dena_Clutch_Pedal", Vector3(-width * 0.34, 0.91, -length * 0.16), Vector3(0.075, 0.13, 0.025), chrome.albedo_color, 0.25, 0.62)
 	for seat_row in [-0.16, 0.20]:
 		for side in [-1.0, 1.0]:
-			var seat_x := side * width * 0.19
+			var seat_x: float = side * width * 0.19
 			_add_box(root, "Dena_Seat_Headrest_%s_%s" % [seat_row, side], Vector3(seat_x, 1.47, seat_row - 0.10), Vector3(0.22, 0.13, 0.10), leather.albedo_color, 0.0, 0.9)
 			_add_box(root, "Dena_Seat_Insert_%s_%s" % [seat_row, side], Vector3(seat_x, 1.245, seat_row - 0.10), Vector3(0.20, 0.22, 0.035), soft_trim.albedo_color, 0.0, 0.95)
 	for side in [-1.0, 1.0]:
