@@ -130,6 +130,14 @@ func reject_transfer(transfer_id: String, rejecting_citizen_id: String) -> bool:
 	_save_state()
 	return true
 
+func get_pending_transfers_for(citizen_id: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for transfer_id in _offers:
+		var offer: Dictionary = _offers[transfer_id]
+		if String(offer.get("status", "")) == "pending" and citizen_id in [String(offer.get("from", "")), String(offer.get("to", ""))]:
+			result.append(offer.duplicate(true))
+	return result
+
 func get_transfer(transfer_id: String) -> Dictionary:
 	return _offers.get(transfer_id, {}).duplicate(true)
 
