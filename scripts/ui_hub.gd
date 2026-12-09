@@ -86,8 +86,8 @@ func _build_public_menu() -> void:
 	close.text = "×"
 	close.pressed.connect(func(): _public_panel.hide())
 	header.add_child(close)
-	_add_menu_button(column, "دارایی‌ها و اسناد مالکیت", _open_public_services)
-	_add_menu_button(column, "خدمات شهروندی", _open_public_services)
+	_add_menu_button(column, "دارایی‌ها و اسناد مالکیت", _open_assets)
+	_add_menu_button(column, "خدمات شهروندی", _open_citizen_services)
 	_add_menu_button(column, "باز کردن گوشی", toggle_phone)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -159,16 +159,24 @@ func _open_online_store() -> void:
 func _open_telecom() -> void:
 	_open_services("مخابرات و بسته اینترنت")
 
-func _open_public_services() -> void:
-	_public_panel.hide()
-	_open_services("دارایی‌ها و خدمات شهروندی")
+func _open_assets() -> void:
+	_open_services("دارایی‌ها و اسناد مالکیت", "دارایی‌های من")
 
-func _open_services(label_text: String) -> void:
+func _open_citizen_services() -> void:
+	_open_services("خدمات شهروندی", "درخواست شغل")
+
+func _open_services(label_text: String, action_label: String = "") -> void:
 	close_phone()
 	_public_panel.hide()
-	if _services != null and _services.has_method("open_panel"):
-		_services.call("open_panel")
-		_set_status("%s: پنل خدمات شهروندی باز شد." % label_text)
+	if _services != null:
+		if not action_label.is_empty() and _services.has_method("open_panel_to_action"):
+			_services.call("open_panel_to_action", action_label)
+		elif _services.has_method("open_panel"):
+			_services.call("open_panel")
+		else:
+			_set_status("پنل خدمات شهروندی هنوز در دسترس نیست.")
+			return
+		_set_status("%s: بخش مربوط باز شد." % label_text)
 	else:
 		_set_status("پنل خدمات شهروندی هنوز در دسترس نیست.")
 
