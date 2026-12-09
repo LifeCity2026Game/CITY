@@ -146,6 +146,7 @@ func _build_industry_system() -> void:
 	industry.name = "IndustrySystem"
 	industry.set_script(INDUSTRY_SYSTEM_SCRIPT)
 	add_child(industry)
+	industry.set_creator_authorized(true)
 
 func _build_building_interaction() -> void:
 	var interaction := Node.new()
