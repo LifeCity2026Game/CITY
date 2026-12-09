@@ -81,6 +81,9 @@ func _run_checks() -> void:
 	if not industry.buy_shares("clothing","management",1,"PLAYER-001","1234"):
 		_fail("Management share purchase failed")
 		return
+	if not industry.buy_raw_materials("clothing",5,"PLAYER-001","1234"):
+		_fail("Factory raw material purchase failed")
+		return
 	if not industry.set_production("clothing",true,"PLAYER-001"):
 		_fail("Management shareholder could not enable factory production")
 		return
@@ -124,6 +127,126 @@ func _run_checks() -> void:
 		return
 	if not ownership.propose_transfer(deed_id, "NPC-001", "PLAYER-001").is_empty():
 		_fail("Locked deed was incorrectly transferable")
+		return
+
+
+	if not industry.has_stock_for_shop_item("تی‌شرت","پوشاک"):
+		_fail("Produced factory stock was not exposed to the clothing shop")
+		return
+	var stock_before_sale := int(industry.get_factory_report("clothing").get("stock",0))
+	if not industry.consume_shop_stock("تی‌شرت","پوشاک","PLAYER-001",1000):
+		_fail("Shop could not consume real factory stock")
+		return
+	if int(industry.get_factory_report("clothing").get("stock",0)) != stock_before_sale - 1:
+		_fail("Shop stock was not reduced after sale")
+		return
+
+	var share_deeds := ownership.get_deeds_for_owner("PLAYER-001")
+	var share_deed_id := ""
+	for deed in share_deeds:
+		if String(deed.get("kind","")) == "share" and not bool(deed.get("void",false)):
+			share_deed_id = String(deed.get("id",""))
+			break
+	if share_deed_id.is_empty():
+		_fail("Share purchase did not create an ownership certificate")
+		return
+	var share_offer := ownership.propose_transfer(share_deed_id,"PLAYER-001","NPC-001")
+	if share_offer.is_empty() or not ownership.accept_transfer(share_offer,"NPC-001"):
+		_fail("Two-party share certificate transfer failed")
+		return
+	if int(industry.get_factory_report("clothing").get("investment_shares",{}).get("NPC-001",0)) != 1:
+		_fail("Shareholder ledger did not follow transferred share certificate")
+		return
+
+	var loan_id: String = economy.request_loan("PLAYER-001",1000,"1234",7)
+	if loan_id.is_empty() or not economy.approve_loan(loan_id,"PLAYER-001"):
+		_fail("Bank loan request and approval flow failed")
+		return
+	if not economy.repay_loan(loan_id,"PLAYER-001","1234"):
+		_fail("Bank loan repayment failed")
+		return
+
+	var test_account: String = economy.open_account("TEST-CITIZEN","1234")
+	if test_account.is_empty():
+		_fail("Test account creation failed")
+		return
+	if not economy.central_bank_adjust_balance(test_account,1000,"آزمون چک برگشتی"):
+		_fail("Central bank could not fund test account")
+		return
+	var bad_check: String = String(economy.issue_check(test_account,11000,"1234",1,"کالای آزمایشی"))
+	if bad_check.is_empty() or not economy.use_check(bad_check,10000,"کالای آزمایشی"):
+		_fail("Test cheque purchase failed")
+		return
+	economy.advance_game_day()
+	var returned := false
+	for check in economy.get_check_list():
+		if String(check.get("id","")) == bad_check and String(check.get("status","")) == "برگشتی":
+			returned = true
+	if not returned or economy.issue_check(test_account,1000,"1234",1,"چک جدید") != "":
+		_fail("Returned cheque did not block new cheque issuance")
+		return
+	var bail_deed: String = ownership.register_deed("home",test_account,{"name":"وثیقه آزمایشی","price":100000})
+	if not economy.post_bail_bond(test_account,bail_deed):
+		_fail("Property deed bail bond failed")
+		return
+	if not bool(ownership.get_deed(bail_deed).get("locked",false)):
+		_fail("Bail deed was not locked")
+		return
+	economy.advance_game_day()
+	if bool(ownership.get_deed(bail_deed).get("locked",true)):
+		_fail("Bail deed was not released after the bond period")
+		return
+
+	services._pin.text = "1234"
+	services._buy_sim()
+	services._amount.text = "7"
+	services._buy_data()
+	if not services._has_active_data():
+		_fail("SIM data package was not activated")
+		return
+	services._service.select(services._service.item_count - 1)
+	services._place_order()
+	if services._orders.is_empty():
+		_fail("Internet order was not recorded")
+		return
+	economy.advance_game_day()
+	await process_frame
+	if String(services._orders[services._orders.size()-1].get("status","")) != "تحویل‌شده":
+		_fail("Internet order was not delivered on the next game day")
+		return
+	services._buy_sim()
+	var second_account: String = economy.open_account("بازیکن","1234")
+	if second_account.is_empty():
+		_fail("Second bank account was not linked to the second SIM")
+		return
+
+	services._job_picker.select(0)
+	services._target.text = "PLAYER-001"
+	services._apply_job()
+	services._approve_job()
+	if String(registry.get_profile("PLAYER-001").get("job","")) != String(services.JOBS[0]):
+		_fail("Job application approval did not update citizen employment")
+		return
+
+	services._target.text = "NPC-001"
+	services._role_picker.select(0)
+	services._assign_role()
+	if not services.has_permission("NPC-001","citizen.read"):
+		_fail("Role assignment did not grant its documented permission")
+		return
+	services._revoke_role()
+	if services.has_permission("NPC-001","citizen.read"):
+		_fail("Role revocation did not remove the permission")
+		return
+
+	services._target.text = "NPC-001"
+	services._register_marriage()
+	if String(registry.get_profile("PLAYER-001").get("marital_status","")) != "متأهل" or String(registry.get_profile("NPC-001").get("marital_status","")) != "متأهل":
+		_fail("Marriage did not update both citizen records")
+		return
+
+	if game.get_node_or_null("MultiplayerRoom") == null:
+		_fail("Same-Wi-Fi multiplayer room system did not initialize")
 		return
 
 	print("LIFE_CITY_BUILDINGS_ECONOMY_INDUSTRY_ROLE_SMOKE_TEST_PASS")
