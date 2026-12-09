@@ -946,6 +946,8 @@ func _build_mobile_controls() -> void:
 			ui_hub.toggle_phone()
 	)
 	layer.add_child(phone_hud_button)
+	# UIHub owns the visible phone button; keep this legacy duplicate hidden.
+	phone_hud_button.visible = false
 
 	vehicle_entry_button = Button.new()
 	vehicle_entry_button.text = "سوار خودرو"
