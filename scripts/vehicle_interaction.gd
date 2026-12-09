@@ -35,7 +35,7 @@ var _trunk_open := false
 var _fan_spin := 0.0
 var _climate_label: Label
 var _speed_label: Label
-var _steering_slider: HSlider
+var _steering_control: Control
 var _service_panel: PanelContainer
 var _drive_panel: PanelContainer
 var _service_toggle_button: Button
@@ -51,6 +51,7 @@ var _vehicle_speed := 0.0
 const DOOR_OPEN_ANGLE := deg_to_rad(62.0)
 const PANEL_TWEEN_TIME := 0.35
 const AMBIENT_CABIN_TEMPERATURE := 24.0
+const STEERING_CONTROL_SCRIPT = preload("res://scripts/vehicle_steering_control.gd")
 
 func _ready() -> void:
 	if transmission_mode == "automatic":
@@ -378,21 +379,15 @@ func _create_touch_panel() -> void:
 	_add_hold_button(pedal_row, "گاز", func(v: bool): set_throttle(v))
 	_add_hold_button(pedal_row, "ترمز", func(v: bool): set_brake(v))
 	var steer_title := Label.new()
-	steer_title.text = "فرمان لمسی، با رها کردن به مرکز برمی‌گردد"
+	steer_title.text = "فرمان لمسی | با رها کردن خودکار به مرکز برمی‌گردد"
 	steer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	drive_column.add_child(steer_title)
-	_steering_slider = HSlider.new()
-	_steering_slider.min_value = -1.0
-	_steering_slider.max_value = 1.0
-	_steering_slider.step = 0.01
-	_steering_slider.value = 0.0
-	_steering_slider.custom_minimum_size = Vector2(280, 28)
-	_steering_slider.value_changed.connect(func(value: float): set_steering(value))
-	_steering_slider.drag_ended.connect(func(_changed: bool):
-		_steering_slider.value = 0.0
-		set_steering(0.0)
-	)
-	drive_column.add_child(_steering_slider)
+	_steering_control = Control.new()
+	_steering_control.set_script(STEERING_CONTROL_SCRIPT)
+	_steering_control.custom_minimum_size = Vector2(116.0, 116.0)
+	_steering_control.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_steering_control.connect("steering_changed", func(value: float): set_steering(value))
+	drive_column.add_child(_steering_control)
 	_emit_climate()
 
 func _add_hold_button(parent: HBoxContainer, caption: String, callback: Callable) -> void:
