@@ -104,7 +104,7 @@ func _enter_building(building: Node3D) -> void:
 	var depth := float(building.get_meta("building_depth", 12.0))
 	var floor_height := height / float(maxi(1, floors))
 	_last_floor = 0
-	player.global_position = building.to_global(Vector3(0, -height * 0.5 + floor_height * 0.5 + 0.95, depth * 0.5 - 2.1))
+	player.global_position = building.to_global(Vector3(0, -height * 0.5 + 0.28 + 0.93, depth * 0.5 - 2.1))
 	player.velocity = Vector3.ZERO
 	_floors.clear()
 	for i in range(floors):
@@ -135,7 +135,7 @@ func _go_to_floor(index: int) -> void:
 	var depth := float(active_building.get_meta("building_depth", 12.0))
 	var floor_height := height / float(maxi(1, floors))
 	_last_floor = index
-	player.global_position = active_building.to_global(Vector3(0, -height * 0.5 + floor_height * (float(index) + 0.5) + 0.95, depth * 0.5 - 2.1))
+	player.global_position = active_building.to_global(Vector3(0, -height * 0.5 + 0.28 + floor_height * float(index) + 0.93, depth * 0.5 - 2.1))
 	player.velocity = Vector3.ZERO
 	_hint.text = "%s | طبقه %d از %d" % [String(active_building.get_meta("map_label", active_building.name)), index + 1, floors]
 
