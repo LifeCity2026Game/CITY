@@ -64,7 +64,7 @@ func _run_checks() -> void:
 	if army_hq.get_node_or_null("StairRamp_0") == null or army_hq.get_node_or_null("StairTread_0_0") == null:
 		_fail("Army HQ stairs are missing")
 		return
-	player.global_position = entrance_position
+	player.global_position = approach_position
 	building_interaction._process(0.016)
 	if building_interaction.active_building != null:
 		_fail("Player could not leave the building by walking back through the entrance")
