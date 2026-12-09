@@ -722,8 +722,9 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["موجودی", _refresh_balance], ["گردش حساب", _show_statement]])
 	_add_action_row(column, [["افتتاح حساب", _ui_open_account], ["خزانه دولت", _show_treasury]])
 	_add_action_row(column, [["فهرست حساب‌های بانک مرکزی", _show_all_accounts], ["تعدیل موجودی حساب", _ui_central_bank_adjust]])
-	_add_action_row(column, [["واریز آزمایشی", _ui_deposit], ["برداشت", _ui_withdraw]])
-	_add_action_row(column, [["انتقال اینترنتی", _ui_transfer], ["خرید با مالیات ۱۰٪", _ui_purchase]])
+	_add_action_row(column, [["واریز", _ui_deposit], ["برداشت اینترنتی", _ui_withdraw]])
+	_add_action_row(column, [["برداشت حضوری بانک", _ui_withdraw_in_person], ["انتقال اینترنتی", _ui_transfer]])
+	_add_action_row(column, [["انتقال حضوری بیش از سقف", _ui_transfer_in_person], ["خرید با مالیات ۱۰٪", _ui_purchase]])
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["پرداخت با چک", _ui_use_check]])
 	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
@@ -845,7 +846,15 @@ func _ui_withdraw() -> void:
 
 func _ui_transfer() -> void:
 	var amount := _input_amount()
-	_set_status("انتقال انجام شد." if transfer(_active_account, _target_input.text.strip_edges(), amount, _pin_input.text) else "انتقال ناموفق؛ حساب مقصد، موجودی یا سقف ۱۰۰هزار را بررسی کنید.")
+	_set_status("انتقال اینترنتی انجام شد." if transfer(_active_account, _target_input.text.strip_edges(), amount, _pin_input.text) else "انتقال اینترنتی ناموفق؛ سقف ۱۰۰هزار، حساب مقصد یا موجودی را بررسی کن.")
+
+func _ui_transfer_in_person() -> void:
+	var amount := _input_amount()
+	_set_status("انتقال حضوری بانک انجام شد." if transfer(_active_account, _target_input.text.strip_edges(), amount, _pin_input.text, true) else "انتقال حضوری ناموفق؛ حساب مقصد یا موجودی را بررسی کن.")
+
+func _ui_withdraw_in_person() -> void:
+	var amount := _input_amount()
+	_set_status("برداشت حضوری بانک انجام شد." if withdraw(_active_account, amount, _pin_input.text, true) else "برداشت حضوری ناموفق؛ مبلغ، رمز یا موجودی را بررسی کن.")
 
 func _ui_purchase() -> void:
 	var amount := _input_amount()
