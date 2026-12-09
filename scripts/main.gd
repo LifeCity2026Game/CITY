@@ -732,7 +732,43 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 	var steering_node := car.get_node_or_null("SteeringWheel")
 	if steering_node == null:
 		steering_node = _find_vehicle_part(car, ["steer_hr", "steeringwheel", "steering_wheel"])
+	if steering_node == null:
+		var fallback_steering := MeshInstance3D.new()
+		fallback_steering.name = "SteeringWheelFallback"
+		var fallback_mesh := TorusMesh.new()
+		fallback_mesh.inner_radius = 0.105
+		fallback_mesh.outer_radius = 0.135
+		fallback_steering.mesh = fallback_mesh
+		fallback_steering.material_override = _material(Color(0.08, 0.09, 0.10), 0.2, 0.55)
+		fallback_steering.position = Vector3(-width * 0.22, 1.13, -length * 0.19)
+		fallback_steering.rotation.x = PI * 0.5
+		car.add_child(fallback_steering)
+		steering_node = fallback_steering
 	car.set("steering_wheel", steering_node)
+	for side in [-1.0, 1.0]:
+		var arm_name := "DriverArmLeft" if side < 0.0 else "DriverArmRight"
+		if car.get_node_or_null(arm_name) == null:
+			var arm_root := Node3D.new()
+			arm_root.name = arm_name
+			arm_root.position = Vector3(side * width * 0.18, 1.10, -length * 0.17)
+			car.add_child(arm_root)
+			var sleeve := MeshInstance3D.new()
+			var sleeve_mesh := CapsuleMesh.new()
+			sleeve_mesh.radius = 0.035
+			sleeve_mesh.height = 0.36
+			sleeve.mesh = sleeve_mesh
+			sleeve.material_override = _material(Color(0.08, 0.10, 0.13), 0.0, 0.88)
+			sleeve.position = Vector3(-side * 0.055, -0.045, -0.015)
+			sleeve.rotation.z = side * deg_to_rad(38.0)
+			arm_root.add_child(sleeve)
+			var hand := MeshInstance3D.new()
+			var hand_mesh := SphereMesh.new()
+			hand_mesh.radius = 0.052
+			hand_mesh.height = 0.10
+			hand.mesh = hand_mesh
+			hand.material_override = _material(Color(0.73, 0.53, 0.39), 0.0, 0.82)
+			hand.position = Vector3(-side * 0.11, 0.055, -0.035)
+			arm_root.add_child(hand)
 	car.set("driver_arm_left", car.get_node_or_null("DriverArmLeft"))
 	car.set("driver_arm_right", car.get_node_or_null("DriverArmRight"))
 	car.set("cabin_fan", car.get_node_or_null("CabinVentFan"))
