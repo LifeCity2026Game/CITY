@@ -19,7 +19,16 @@ const SHOP_CATALOG := [
 	{"name":"لباس","price":4500,"category":"پوشاک"},
 	{"name":"سیم‌کارت","price":2500,"category":"مخابرات"}
 ]
-const JOBS := ["کارمند بانک","کارمند وزارت اطلاعات","کارمند دولت","کارمند املاک","کارمند نمایشگاه خودرو"]
+const JOB_WAGES := {
+	"کارگر کارخانه":20000,"کارمند فروشگاه":21000,"کارمند مخابرات":21000,"فروشنده خودرو":23000,
+	"مشاور املاک":23000,"کارمند بیمارستان":22000,"پرستار":24000,"کارمند بانک":25000,
+	"سردفتر":22000,"کارمند وزارت کار":24000,"کارمند شهرداری":25000,"کارمند دولت":27000,
+	"کارمند وزارت اطلاعات":28000,"کارمند بانک مرکزی":30000,"پزشک":35000,"سرباز":20000,
+	"افسر":28000,"فرمانده شاخه ارتش":40000,"فرمانده ارتش":50000,"زندانبان":22000,
+	"رئیس زندان":35000,"مدیر شعبه بانک":35000,"مدیر بانک مرکزی":50000,"شهردار":50000,
+	"وزیر اطلاعات":55000,"رئیس دولت":70000,"مدیر کارخانه":35000,"مدیر شرکت":45000
+}
+const JOBS := JOB_WAGES.keys()
 const ARMY_BRANCHES := ["نیروی زمینی","نیروی هوایی","نیروی دریایی","نیروی فضایی","گارد ملی","گارد ساحلی","تفنگداران دریایی"]
 const ROLE_LIST := ["وزیر اطلاعات","مدیر بانک مرکزی","مدیر بانک","شهردار","رئیس زندان","وزیر کار","فرمانده ارتش","فرمانده نیروی زمینی","فرمانده نیروی هوایی","فرمانده نیروی دریایی","فرمانده نیروی فضایی","فرمانده گارد ملی","فرمانده گارد ساحلی","فرمانده تفنگداران دریایی"]
 
@@ -51,6 +60,7 @@ func _ready() -> void:
 	_registry = get_parent().get_node_or_null("CitizenRegistry")
 	_load_state()
 	_build_ui()
+	_last_payroll_day = maxi(_last_payroll_day, int(_economy.game_day) if _economy != null else 1)
 
 func _process(delta: float) -> void:
 	# Game day is 24 real minutes, matching the economy clock.
@@ -62,6 +72,9 @@ func _process(delta: float) -> void:
 			_save_state()
 	if _economy == null:
 		return
+	while _last_payroll_day < int(_economy.game_day):
+		_last_payroll_day += 1
+		_pay_daily_wages(_last_payroll_day)
 	var changed := false
 	for i in range(_orders.size()):
 		var order: Dictionary = _orders[i]
@@ -74,6 +87,7 @@ func _process(delta: float) -> void:
 		_save_state()
 
 var _day_timer := 0.0
+var _last_payroll_day := 1
 
 func _load_state() -> void:
 	var cfg := ConfigFile.new()
@@ -87,6 +101,7 @@ func _load_state() -> void:
 		_marriage_records = cfg.get_value("city", "marriages", [])
 		_orders = cfg.get_value("city", "orders", [])
 		_delivered_inventory = cfg.get_value("city", "delivered_inventory", [])
+		_last_payroll_day = int(cfg.get_value("city", "last_payroll_day", 1))
 
 func _save_state() -> void:
 	var cfg := ConfigFile.new()
@@ -99,6 +114,7 @@ func _save_state() -> void:
 	cfg.set_value("city", "marriages", _marriage_records)
 	cfg.set_value("city", "orders", _orders)
 	cfg.set_value("city", "delivered_inventory", _delivered_inventory)
+	cfg.set_value("city", "last_payroll_day", _last_payroll_day)
 	cfg.save(SAVE_PATH)
 
 func _build_ui() -> void:
@@ -167,7 +183,8 @@ func _build_ui() -> void:
 		[["خرید ملک", _buy_property],["دارایی‌های من", _show_properties]],
 		[["خرید وسیله خانه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
 		[["موجودی سفارش‌های تحویل‌شده", _show_delivered_inventory],["به‌روزرسانی فهرست خانه‌ها", _refresh_property_picker]],
-		[["درخواست شغل", _apply_job],["وضعیت درخواست‌ها", _show_jobs]],
+		[["درخواست شغل", _apply_job],["تأیید/اعطای شغل (سازنده)", _approve_job]],
+		[["وضعیت درخواست‌ها", _show_jobs],["پرداخت حقوق روزانه", func(): _pay_daily_wages(int(_economy.game_day) if _economy != null else 1)]],
 		[["دریافت سیم‌کارت", _buy_sim],["خرید بسته اینترنت", _buy_data]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
 		[["پنل نقش‌های مدیریتی", _show_roles],["انتصاب نقش به شهروند", _assign_role]],
@@ -298,10 +315,51 @@ func _apply_job() -> void:
 	_save_state()
 	_set_status("درخواست شغل «%s» برای بررسی وزارت کار ثبت شد." % job)
 
+func _approve_job() -> void:
+	if _owner_id != "PLAYER-001":
+		_set_status("دسترسی رد شد: فقط سازنده می‌تواند شغل تعیین کند.")
+		return
+	var citizen_id := _target.text.strip_edges()
+	var job := String(JOBS[_job_picker.selected])
+	if citizen_id.is_empty() or _registry == null or _registry.get_profile(citizen_id).is_empty():
+		_set_status("شناسه شهروند معتبر نیست.")
+		return
+	for i in range(_job_applications.size()):
+		var existing: Dictionary = _job_applications[i]
+		if String(existing.get("citizen","")) == citizen_id and String(existing.get("status","")) == "فعال":
+			existing["status"] = "جایگزین‌شده"
+			_job_applications[i] = existing
+	_job_applications.append({"citizen":citizen_id,"job":job,"status":"فعال","salary":int(JOB_WAGES[job]),"started_day":int(_economy.game_day) if _economy != null else 1})
+	_registry.update_citizen_field(citizen_id,"job",job)
+	_save_state()
+	_set_status("شغل «%s» با حقوق روزانه %s سکه به %s واگذار شد." % [job,_format_money(int(JOB_WAGES[job])),citizen_id])
+
+func _pay_daily_wages(day_number: int) -> void:
+	if _economy == null or _registry == null:
+		return
+	var paid := 0
+	for entry in _job_applications:
+		if String(entry.get("status","")) != "فعال":
+			continue
+		var citizen_id := String(entry.get("citizen",""))
+		var profile: Dictionary = _registry.get_profile(citizen_id)
+		var account_id := String(profile.get("account_id",""))
+		var salary := int(entry.get("salary",JOB_WAGES.get(String(entry.get("job","")),0)))
+		if account_id.is_empty() or salary <= 0:
+			continue
+		if _economy.pay_salary(account_id,salary,"حقوق روز %d | %s" % [day_number,String(entry.get("job",""))]):
+			paid += 1
+	if paid > 0:
+		_set_status("حقوق روز %d برای %d شهروند پرداخت شد." % [day_number,paid])
+	_save_state()
+
+func _format_money(value: int) -> String:
+	return String.num_int64(value)
+
 func _show_jobs() -> void:
 	var lines := ["درخواست‌های شغلی:"]
 	for j in _job_applications:
-		lines.append("%s | %s" % [j.job,j.status])
+		lines.append("%s | %s | %s سکه در روز" % [String(j.get("citizen","")),String(j.get("job","")),str(j.get("salary",JOB_WAGES.get(String(j.get("job","")),0)))])
 	_set_status("\n".join(lines))
 
 func _buy_sim() -> void:
