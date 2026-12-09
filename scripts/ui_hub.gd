@@ -105,8 +105,8 @@ func _launch_app(node_name: String, method_name: String) -> void:
 	if target == null or not target.has_method(method_name):
 		_status.text = "این برنامه هنوز به سامانه مربوط متصل نشده است."
 		return
-	if node_name == "CreatorPanel" and not target.has_method("is_creator_accessible"):
-		_status.text = "پنل سازنده از مسیر اختصاصی خودش قابل دسترسی است."
+	if node_name == "CreatorPanel" and (not target.has_method("is_creator_accessible") or not target.is_creator_accessible()):
+		_status.text = "این برنامه فقط برای حساب سازنده در دسترس است."
 		return
 	close_phone()
 	target.call(method_name)
