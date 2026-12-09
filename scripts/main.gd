@@ -964,11 +964,11 @@ func _build_mobile_controls() -> void:
 
 	vehicle_camera_button = Button.new()
 	vehicle_camera_button.text = "تغییر نمای دوربین"
-	vehicle_camera_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	vehicle_camera_button.offset_left = -190.0
-	vehicle_camera_button.offset_top = 18.0
-	vehicle_camera_button.offset_right = -18.0
-	vehicle_camera_button.offset_bottom = 68.0
+	vehicle_camera_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	vehicle_camera_button.offset_left = 200.0
+	vehicle_camera_button.offset_top = 78.0
+	vehicle_camera_button.offset_right = 372.0
+	vehicle_camera_button.offset_bottom = 128.0
 	vehicle_camera_button.visible = false
 	vehicle_camera_button.pressed.connect(func():
 		if is_instance_valid(player):
