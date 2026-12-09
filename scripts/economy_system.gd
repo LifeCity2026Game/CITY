@@ -305,6 +305,93 @@ func get_prison_records() -> Array[Dictionary]:
 		result.append(record.duplicate(true))
 	return result
 
+func _has_prison_management_access(actor_id: String) -> bool:
+	if actor_id == "PLAYER-001" and _is_creator:
+		return true
+	var services := get_parent().get_node_or_null("CityServices")
+	return services != null and (services.has_role(actor_id, "رئیس زندان") or services.has_role(actor_id, "مدیر بانک مرکزی"))
+
+func post_bail_bond(issuer_id: String, deed_id: String) -> bool:
+	var ownership := get_parent().get_node_or_null("OwnershipRegistry")
+	if ownership == null or not _accounts.has(issuer_id):
+		return false
+	var active_index := -1
+	for i in range(prison_records.size()):
+		var record: Dictionary = prison_records[i]
+		if String(record.get("issuer", "")) == issuer_id and String(record.get("status", "")) == "در حال اجرا":
+			active_index = i
+			break
+	if active_index < 0:
+		return false
+	var deed: Dictionary = ownership.get_deed(deed_id)
+	if deed.is_empty() or String(deed.get("owner", "")) != issuer_id or bool(deed.get("locked", false)):
+		return false
+	var description: Dictionary = deed.get("description", {})
+	var value := int(description.get("price", description.get("value", 0)))
+	var check_amount := int(prison_records[active_index].get("amount", 0))
+	if value <= 0 or value < int(ceil(float(check_amount) * 0.25)):
+		return false
+	if not ownership.set_deed_locked(deed_id, true, issuer_id, "وثیقه آزادی حکم چک برگشتی"):
+		return false
+	var record: Dictionary = prison_records[active_index]
+	record["status"] = "آزاد با وثیقه"
+	record["bail_deed_id"] = deed_id
+	record["bail_release_day"] = game_day + maxi(1, int(record.get("sentence_days", 1)))
+	record["release_reason"] = "وثیقه سند ملکی"
+	prison_records[active_index] = record
+	_record("آزادی با وثیقه", issuer_id, value, "سند %s تا روز %d در وثیقه است" % [deed_id, int(record["bail_release_day"])])
+	_save_state()
+	return true
+
+func release_prisoner(issuer_id: String, actor_id: String, reason: String) -> bool:
+	if not _has_prison_management_access(actor_id) or reason.strip_edges().is_empty():
+		return false
+	for i in range(prison_records.size()):
+		var record: Dictionary = prison_records[i]
+		if String(record.get("issuer", "")) != issuer_id or String(record.get("status", "")) != "در حال اجرا":
+			continue
+		record["status"] = "آزاد"
+		record["release_reason"] = reason
+		record["released_by"] = actor_id
+		prison_records[i] = record
+		_record("آزادی زودهنگام", issuer_id, 0, "مدیر %s | %s" % [actor_id, reason])
+		_save_state()
+		return true
+	return false
+
+func extend_sentence(issuer_id: String, extra_days: int, actor_id: String, reason: String) -> bool:
+	if not _has_prison_management_access(actor_id) or extra_days <= 0 or extra_days > 30 or reason.strip_edges().is_empty():
+		return false
+	for i in range(prison_records.size()):
+		var record: Dictionary = prison_records[i]
+		if String(record.get("issuer", "")) != issuer_id or String(record.get("status", "")) != "در حال اجرا":
+			continue
+		record["sentence_days"] = int(record.get("sentence_days", 0)) + extra_days
+		record["last_extension_reason"] = reason
+		record["extended_by"] = actor_id
+		prison_records[i] = record
+		_record("تمدید حکم", issuer_id, extra_days, "مدیر %s | %s" % [actor_id, reason])
+		_save_state()
+		return true
+	return false
+
+func _release_completed_bonds() -> void:
+	var ownership := get_parent().get_node_or_null("OwnershipRegistry")
+	if ownership == null:
+		return
+	for i in range(prison_records.size()):
+		var record: Dictionary = prison_records[i]
+		var deed_id := String(record.get("bail_deed_id", ""))
+		if deed_id.is_empty() or int(record.get("bail_release_day", 0)) > game_day:
+			continue
+		if bool(record.get("bail_deed_locked", true)):
+			ownership.set_deed_locked(deed_id, false, "BANK-COURT", "پایان دوره وثیقه")
+			record["bail_deed_locked"] = false
+			record["bail_released_day"] = game_day
+			prison_records[i] = record
+			_record("رفع وثیقه سند", String(record.get("issuer", "")), 0, deed_id)
+	_save_state()
+
 func pardon_prisoner(issuer_id: String) -> bool:
 	if not _is_creator or issuer_id.is_empty():
 		return false
@@ -314,15 +401,18 @@ func pardon_prisoner(issuer_id: String) -> bool:
 		if String(record.get("issuer", "")) == issuer_id and String(record.get("status", "")) != "آزاد":
 			record["status"] = "آزاد"
 			record["release_reason"] = "بخشودگی سازنده"
+			record["released_by"] = "PLAYER-001"
 			prison_records[i] = record
 			changed = true
 	if changed:
+		_release_completed_bonds()
 		_record("بخشودگی زندان", issuer_id, 0, "حکم با مجوز سازنده بخشوده شد")
 		_save_state()
 	return changed
 
 func advance_game_day() -> void:
 	game_day += 1
+	_release_completed_bonds()
 	for i in range(prison_records.size()):
 		var record: Dictionary = prison_records[i]
 		if String(record.get("status", "")) != "در حال اجرا":
@@ -355,7 +445,7 @@ func advance_game_day() -> void:
 		else:
 			check.status = "برگشتی"
 			var sentence_days := int(ceil(float(check.amount) / 100000.0))
-			prison_records.append({"issuer": String(check.issuer), "check": String(check_id), "amount": int(check.amount), "sentence_days": sentence_days, "served_days": 0, "status": "در حال اجرا"})
+			prison_records.append({"issuer": String(check.issuer), "check": String(check_id), "amount": int(check.amount), "sentence_days": sentence_days, "served_days": 0, "status": "در حال اجرا", "confiscated_items": check.get("uses", []).duplicate(true), "bail_deed_id": "", "bail_release_day": 0})
 			_record("چک برگشتی", String(check.issuer), int(check.amount), "چک %s | کالا: %s | حکم: %d روز بازی" % [check_id, String(check.item), sentence_days])
 		check_status_changed.emit(String(check_id), String(check.status))
 	for order in online_orders:
@@ -499,7 +589,8 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["پرداخت با چک", _ui_use_check]])
 	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
-	_add_action_row(column, [["بخشودگی حکم (سازنده)", _ui_pardon_prisoner], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
+	_add_action_row(column, [["وثیقه با سند ملکی", _ui_post_bail], ["آزادی زودهنگام", _ui_release_prisoner]])
+	_add_action_row(column, [["تمدید حکم", _ui_extend_sentence], ["بخشودگی حکم (سازنده)", _ui_pardon_prisoner]])
 	open_button.pressed.connect(func():
 		_panel.visible = not _panel.visible
 		_refresh_balance()
@@ -568,6 +659,19 @@ func _show_prison() -> void:
 	for record in prison_records:
 		lines.append("%s | %d سکه | %d روز بازی | %s" % [record.issuer, int(record.amount), int(record.sentence_days), record.status])
 	_set_status("\n".join(lines))
+
+func _ui_post_bail() -> void:
+	var deed_id := _target_input.text.strip_edges()
+	_set_status("آزادی با وثیقه ثبت شد؛ سند تا پایان دوره قفل شد." if post_bail_bond(_active_account, deed_id) else "وثیقه رد شد؛ سند باید متعلق به صادرکننده، آزاد و دارای ارزش کافی باشد.")
+
+func _ui_release_prisoner() -> void:
+	var issuer_id := _target_input.text.strip_edges()
+	_set_status("آزادی ثبت شد." if release_prisoner(issuer_id, "PLAYER-001", "آزادی زودهنگام با مجوز مدیریت") else "آزادی انجام نشد؛ حکم فعال یا مجوز معتبر وجود ندارد.")
+
+func _ui_extend_sentence() -> void:
+	var issuer_id := _target_input.text.strip_edges()
+	var days := _input_amount()
+	_set_status("حکم تمدید شد." if extend_sentence(issuer_id, days, "PLAYER-001", "تمدید ثبت‌شده در پنل زندان") else "تمدید انجام نشد؛ شناسه، تعداد روز یا مجوز معتبر نیست.")
 
 func _ui_pardon_prisoner() -> void:
 	var citizen_id := _target_input.text.strip_edges()
