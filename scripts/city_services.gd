@@ -78,6 +78,7 @@ const ROLE_LIST := ["وزیر اطلاعات","مدیر بانک مرکزی","م
 
 var _economy: Node
 var _registry: Node
+var _ownership: Node
 var _properties: Array = []
 var _furnishings: Dictionary = {}
 var _job_applications: Array = []
@@ -104,6 +105,7 @@ var _owner_id := "PLAYER-001"
 func _ready() -> void:
 	_economy = get_parent().get_node_or_null("EconomySystem")
 	_registry = get_parent().get_node_or_null("CitizenRegistry")
+	_ownership = get_parent().get_node_or_null("OwnershipRegistry")
 	_load_state()
 	_build_ui()
 	_last_payroll_day = maxi(_last_payroll_day, int(_economy.game_day) if _economy != null else 1)
@@ -283,7 +285,10 @@ func _buy_property() -> void:
 	var p: Dictionary = PROPERTY_CATALOG[_catalog.selected]
 	if _purchase(int(p.price), String(p.name)):
 		var certificate_id := "DEED-%06d" % (int(Time.get_unix_time_from_system()) % 1000000)
-		_properties.append({"name":p.name,"address":p.address,"area_m2":int(p.get("area_m2",0)),"price":int(p.price),"purchase_date":Time.get_datetime_string_from_system(),"purchase_day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"furnished":false,"certificate_id":certificate_id,"history":[{"day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"action":"صدور سند اولیه"}]})
+		var deed_id := ""
+		if _ownership != null:
+			deed_id = _ownership.register_deed("home", _owner_id, {"name":String(p.name),"address":String(p.address),"area_m2":int(p.get("area_m2",0)),"price":int(p.price)})
+		_properties.append({"name":p.name,"address":p.address,"area_m2":int(p.get("area_m2",0)),"price":int(p.price),"purchase_date":Time.get_datetime_string_from_system(),"purchase_day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"furnished":false,"certificate_id":certificate_id,"ledger_deed_id":deed_id,"history":[{"day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"action":"صدور سند اولیه"}]})
 		if _registry != null:
 			_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
 			_registry.update_citizen_field(_owner_id, "home_addresses", _owned_home_addresses())
