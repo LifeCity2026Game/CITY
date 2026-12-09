@@ -154,10 +154,10 @@ func _open_internet_bank() -> void:
 		_set_status("سامانه اینترنت‌بانک در دسترس نیست.")
 
 func _open_online_store() -> void:
-	_open_services("فروشگاه اینترنتی")
+	_open_services("فروشگاه اینترنتی", "سفارش اینترنتی")
 
 func _open_telecom() -> void:
-	_open_services("مخابرات و بسته اینترنت")
+	_open_services("مخابرات و بسته اینترنت", "وضعیت مخابرات و سیم‌کارت‌ها")
 
 func _open_assets() -> void:
 	_open_services("دارایی‌ها و اسناد مالکیت", "دارایی‌های من")
