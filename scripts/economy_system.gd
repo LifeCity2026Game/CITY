@@ -51,8 +51,12 @@ func _process(delta: float) -> void:
 		_day_seconds -= REAL_SECONDS_PER_GAME_DAY
 		advance_game_day()
 
+func _generate_salt() -> String:
+	var crypto := Crypto.new()
+	return crypto.generate_random_bytes(16).hex_encode()
+
 func _create_initial_account() -> void:
-	var salt := Crypto.generate_random_bytes(16).hex_encode()
+	var salt := _generate_salt()
 	_accounts["PLAYER-001"] = {
 		"owner": _account_owner,
 		"number": 1,
@@ -138,7 +142,7 @@ func register_npc_account(npc_name: String, npc_index: int) -> String:
 	var account_id := "NPC-%03d" % npc_index
 	if _accounts.has(account_id):
 		return account_id
-	var salt := Crypto.generate_random_bytes(16).hex_encode()
+	var salt := _generate_salt()
 	var generated_pin := "%04d" % (randi() % 10000)
 	_accounts[account_id] = {
 		"owner": npc_name,
@@ -202,7 +206,7 @@ func open_account(owner: String, pin: String) -> String:
 	var account_id := "ACC-%04d-%02d" % [int(Time.get_unix_time_from_system()) % 10000, number]
 	while _accounts.has(account_id):
 		account_id += "X"
-	var salt := Crypto.generate_random_bytes(16).hex_encode()
+	var salt := _generate_salt()
 	_accounts[account_id] = {
 		"owner": owner,
 		"number": number,
@@ -504,6 +508,22 @@ func advance_game_day() -> void:
 			order.status = "تحویل‌شده"
 			_record("تحویل سفارش", String(order.account), 0, "%s | %s" % [String(order.id), String(order.item)])
 	_save_state()
+
+func place_online_order(account_id: String, amount: int, pin: String, item_name: String) -> bool:
+	if item_name.strip_edges().is_empty() or amount <= 0 or not purchase(account_id, amount, pin, "سفارش اینترنتی: " + item_name):
+		return false
+	var order_id := "BANK-ORDER-%05d" % (online_orders.size() + 1)
+	online_orders.append({"id":order_id,"account":account_id,"item":item_name,"amount":amount,"placed_day":game_day,"delivery_day":game_day+1,"status":"در انتظار تحویل"})
+	_record("ثبت سفارش اینترنتی",account_id,amount,"%s | %s" % [order_id,item_name])
+	_save_state()
+	return true
+
+func get_online_orders(account_id: String = "") -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for order in online_orders:
+		if account_id.is_empty() or String(order.get("account","")) == account_id:
+			result.append(order.duplicate(true))
+	return result
 
 func _has_bank_access(actor_id: String) -> bool:
 	if actor_id == "PLAYER-001" and _is_creator:
