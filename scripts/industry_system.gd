@@ -558,7 +558,7 @@ func _show_selected_report() -> void:
 		return
 	var investment: Dictionary = report.investment_shares
 	var management: Dictionary = report.management_shares
-	_refresh_status("%s\nمحصول: %s\nموجودی انبار: %d\nتولید تجمعی: %d\nوضعیت تولید: %s\nمدیر: %s\nسهم سرمایه‌گذاری: %d سکه | سهم مدیریتی: %d سکه (۱۰۰ برابر)\nسهام مدیریتی فروخته‌شده: %.1f%% | باقی‌مانده: %.1f%%\nقیمت خرید کارخانه: %d | سود هدف روزانه: %d\nسهام سرمایه‌گذاری: %s\nسهام مدیریتی: %s" % [
+	_refresh_status("%s\nمحصول: %s\nموجودی انبار: %d | مواد اولیه: %d | فروش: %d\nتولید تجمعی: %d\nوضعیت تولید: %s\nمدیر: %s\nسهم سرمایه‌گذاری: %d سکه | سهم مدیریتی: %d سکه (۱۰۰ برابر)\nسهام مدیریتی فروخته‌شده: %.1f%% | باقی‌مانده: %.1f%%\nقیمت خرید کارخانه: %d | سود هدف روزانه: %d\nسهام سرمایه‌گذاری: %s\nسهام مدیریتی: %s" % [
 		String(report.name),String(report.product),int(report.stock),int(report.raw_materials),int(report.units_sold),int(report.produced_total),
 		"فعال" if bool(report.production_enabled) else "متوقف",String(report.manager),
 		int(report.investment_price),int(report.management_price),float(report.management_total_percent),float(report.management_remaining_percent),
