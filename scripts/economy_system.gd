@@ -136,8 +136,14 @@ func register_npc_account(npc_name: String, npc_index: int) -> String:
 	_record("افتتاح حساب NPC", account_id, STARTING_BALANCE, "حساب شهروند غیرقابل‌ورود برای بازیکن")
 	return account_id
 
+func _has_central_bank_access() -> bool:
+	if _is_creator:
+		return true
+	var services := get_parent().get_node_or_null("CityServices")
+	return services != null and services.has_role("PLAYER-001", "مدیر بانک مرکزی")
+
 func central_bank_adjust_balance(account_id: String, amount: int, reason: String) -> bool:
-	if not _is_creator or not _accounts.has(account_id) or amount == 0:
+	if not _has_central_bank_access() or not _accounts.has(account_id) or amount == 0:
 		return false
 	var account: Dictionary = _accounts[account_id]
 	if not bool(account.creator) and int(account.balance) + amount < 0:
@@ -461,6 +467,7 @@ func _build_economy_ui() -> void:
 	column.add_child(_check_days)
 	_add_action_row(column, [["موجودی", _refresh_balance], ["گردش حساب", _show_statement]])
 	_add_action_row(column, [["افتتاح حساب", _ui_open_account], ["خزانه دولت", _show_treasury]])
+	_add_action_row(column, [["فهرست حساب‌های بانک مرکزی", _show_all_accounts], ["تعدیل موجودی حساب", _ui_central_bank_adjust]])
 	_add_action_row(column, [["واریز آزمایشی", _ui_deposit], ["برداشت", _ui_withdraw]])
 	_add_action_row(column, [["انتقال اینترنتی", _ui_transfer], ["خرید با مالیات ۱۰٪", _ui_purchase]])
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["پرداخت با چک", _ui_use_check]])
@@ -498,6 +505,31 @@ func _ui_open_account() -> void:
 
 func _show_treasury() -> void:
 	_set_status("خزانه دولت: %s سکه | مالیات خرید: ۱۰٪" % _format_number(state_treasury))
+
+func _show_all_accounts() -> void:
+	if not _has_central_bank_access():
+		_set_status("دسترسی بانک مرکزی فقط برای سازنده یا مدیر منصوب‌شده مجاز است.")
+		return
+	var rows := ["فهرست حساب‌های شهر:"]
+	for account_id in _accounts:
+		var account: Dictionary = _accounts[account_id]
+		var balance := "نامحدود" if bool(account.get("creator",false)) else _format_number(int(account.get("balance",0)))
+		rows.append("%s | %s | حساب %d | %s سکه" % [String(account_id),String(account.get("owner","")),int(account.get("number",0)),balance])
+	_set_status("\\n".join(rows))
+
+func _ui_central_bank_adjust() -> void:
+	if not _has_central_bank_access():
+		_set_status("دسترسی بانک مرکزی رد شد.")
+		return
+	var account_id := _target_input.text.strip_edges()
+	var raw_amount := _amount_input.text.strip_edges()
+	if account_id.is_empty() or not raw_amount.is_valid_int() or raw_amount.to_int() == 0:
+		_set_status("شناسه حساب و مبلغ مثبت/منفی غیرصفر را وارد کن.")
+		return
+	if central_bank_adjust_balance(account_id,raw_amount.to_int(),"عملیات مدیر بانک مرکزی"):
+		_set_status("موجودی حساب %s با موفقیت تعدیل شد." % account_id)
+	else:
+		_set_status("عملیات ناموفق بود؛ حساب یا موجودی را بررسی کن.")
 
 func _ui_online_order() -> void:
 	var item := _target_input.text.strip_edges()
@@ -554,7 +586,8 @@ func _ui_use_check() -> void:
 
 func _refresh_balance() -> void:
 	if _accounts.has(_active_account):
-		_set_status("حساب: %s | موجودی: %s سکه | روز بازی: %d" % [_active_account, _format_number(get_balance(_active_account)), game_day])
+		var balance_text := "نامحدود" if bool(_accounts[_active_account].get("creator",false)) else _format_number(get_balance(_active_account))
+		_set_status("حساب: %s | موجودی: %s سکه | روز بازی: %d" % [_active_account, balance_text, game_day])
 
 func _show_statement() -> void:
 	var rows := get_statement(_active_account)
