@@ -91,6 +91,12 @@ func _build_ui() -> void:
 	_panel.offset_bottom = -38
 	_panel.visible = false
 	layer.add_child(_panel)
+	var open_button := Button.new()
+	open_button.text = "وزارت اطلاعات"
+	open_button.position = Vector2(18, 290)
+	open_button.custom_minimum_size = Vector2(160, 44)
+	layer.add_child(open_button)
+	open_button.pressed.connect(toggle_panel)
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 8)
 	_panel.add_child(root)
