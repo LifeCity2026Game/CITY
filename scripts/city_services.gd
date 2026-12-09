@@ -101,6 +101,7 @@ var _payment_mode: OptionButton
 var _check_code: LineEdit
 var _active_check_id := ""
 var _panel: PanelContainer
+var _panel_scroll: ScrollContainer
 var _status: Label
 var _pin: LineEdit
 var _amount: LineEdit
@@ -217,6 +218,26 @@ func open_panel() -> void:
 	_refresh_deed_picker()
 	_refresh_status()
 
+func open_panel_to_action(action_label: String) -> void:
+	open_panel()
+	call_deferred("_scroll_to_action", action_label)
+
+func _scroll_to_action(action_label: String) -> void:
+	if not is_instance_valid(_panel_scroll):
+		return
+	var target := _find_action_button(_panel, action_label)
+	if target != null:
+		_panel_scroll.ensure_control_visible(target)
+
+func _find_action_button(root: Node, action_label: String) -> Button:
+	for child in root.get_children():
+		if child is Button and (child as Button).text == action_label:
+			return child as Button
+		var nested := _find_action_button(child, action_label)
+		if nested != null:
+			return nested
+	return null
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "CityServicesUI"
@@ -226,6 +247,7 @@ func _build_ui() -> void:
 	open.text = "خدمات شهر"
 	open.position = Vector2(18, 184)
 	open.custom_minimum_size = Vector2(150, 44)
+	open.visible = false
 	layer.add_child(open)
 	_panel = PanelContainer.new()
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -235,17 +257,17 @@ func _build_ui() -> void:
 	_panel.offset_bottom = -34
 	_panel.visible = false
 	layer.add_child(_panel)
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.offset_left = 10
-	scroll.offset_top = 10
-	scroll.offset_right = -10
-	scroll.offset_bottom = -10
-	_panel.add_child(scroll)
+	_panel_scroll = ScrollContainer.new()
+	_panel_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel_scroll.offset_left = 10
+	_panel_scroll.offset_top = 10
+	_panel_scroll.offset_right = -10
+	_panel_scroll.offset_bottom = -10
+	_panel.add_child(_panel_scroll)
 	var root := VBoxContainer.new()
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 6)
-	scroll.add_child(root)
+	_panel_scroll.add_child(root)
 	var header := HBoxContainer.new()
 	root.add_child(header)
 	var title := Label.new()
