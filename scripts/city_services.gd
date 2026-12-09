@@ -21,6 +21,7 @@ const SHOP_CATALOG := [
 ]
 const JOBS := ["کارمند بانک","کارمند وزارت اطلاعات","کارمند دولت","کارمند املاک","کارمند نمایشگاه خودرو"]
 const ARMY_BRANCHES := ["نیروی زمینی","نیروی هوایی","نیروی دریایی","نیروی فضایی","گارد ملی","گارد ساحلی","تفنگداران دریایی"]
+const ROLE_LIST := ["وزیر اطلاعات","مدیر بانک مرکزی","مدیر بانک","شهردار","رئیس زندان","وزیر کار","فرمانده ارتش","فرمانده نیروی زمینی","فرمانده نیروی هوایی","فرمانده نیروی دریایی","فرمانده نیروی فضایی","فرمانده گارد ملی","فرمانده گارد ساحلی","فرمانده تفنگداران دریایی"]
 
 var _economy: Node
 var _registry: Node
@@ -41,6 +42,7 @@ var _catalog: OptionButton
 var _service: OptionButton
 var _job_picker: OptionButton
 var _property_picker: OptionButton
+var _role_picker: OptionButton
 var _delivered_inventory: Array = []
 var _owner_id := "PLAYER-001"
 
@@ -153,6 +155,10 @@ func _build_ui() -> void:
 	_job_picker = OptionButton.new()
 	for job in JOBS: _job_picker.add_item(job)
 	root.add_child(_job_picker)
+	_role_picker = OptionButton.new()
+	for role_name in ROLE_LIST:
+		_role_picker.add_item(role_name)
+	root.add_child(_role_picker)
 	_property_picker = OptionButton.new()
 	_property_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(_property_picker)
@@ -164,7 +170,8 @@ func _build_ui() -> void:
 		[["درخواست شغل", _apply_job],["وضعیت درخواست‌ها", _show_jobs]],
 		[["دریافت سیم‌کارت", _buy_sim],["خرید بسته اینترنت", _buy_data]],
 		[["ثبت ازدواج", _register_marriage],["سوابق ازدواج", _show_marriages]],
-		[["پنل نقش‌های مدیریتی", _show_roles],["درخواست انتقال مالکیت", _request_transfer]],
+		[["پنل نقش‌های مدیریتی", _show_roles],["انتصاب نقش به شهروند", _assign_role]],
+		[["درخواست انتقال مالکیت", _request_transfer],["گزارش دارایی‌ها", _show_properties]],
 		[["سفارش اینترنتی", _place_order],["پیگیری سفارش", _show_orders]]
 	]
 	for row_data in rows:
@@ -335,11 +342,33 @@ func _show_marriages() -> void:
 	for m in _marriage_records: lines.append("%s + %s | روز %s" % [m.person_a,m.person_b,m.day])
 	_set_status("\n".join(lines))
 
+func _assign_role() -> void:
+	var citizen_id := _target.text.strip_edges()
+	if citizen_id.is_empty() or _role_picker == null:
+		_set_status("شناسه شهروند را وارد و یک نقش انتخاب کن.")
+		return
+	if citizen_id != _owner_id:
+		_set_status("در نسخه محلی آزمایشی فقط سازنده PLAYER-001 مجاز به انتصاب نقش است.")
+		return
+	var role_name := _role_picker.get_item_text(_role_picker.selected)
+	var roles: Array = _assigned_roles.get(citizen_id, [])
+	if not roles.has(role_name):
+		roles.append(role_name)
+	_assigned_roles[citizen_id] = roles
+	_save_state()
+	_set_status("نقش «%s» به %s افزوده شد. چند نقش برای یک شهروند پشتیبانی می‌شود." % [role_name,citizen_id])
+
+func has_role(citizen_id: String, role_name: String) -> bool:
+	var roles: Array = _assigned_roles.get(citizen_id, [])
+	return roles.has(role_name)
+
 func _show_roles() -> void:
-	var lines := ["نقش‌های مدیریتی ثبت‌شده (نمونه محلی، بدون احراز هویت آنلاین):"]
-	for role in _assigned_roles: lines.append("%s: %s" % [role,_assigned_roles[role]])
-	lines.append("شاخه‌ها: " + "، ".join(ARMY_BRANCHES))
-	lines.append("برای ثبت انتساب آزمایشی، شناسه نقش را در کادر انتخاب و دکمه درخواست انتقال را نزن؛ نقش‌ها فعلاً فقط توسط کد مدیر قابل تخصیص‌اند.")
+	var lines := ["نقش‌های مدیریتی ثبت‌شده:"]
+	for citizen_id in _assigned_roles:
+		var roles: Array = _assigned_roles[citizen_id]
+		lines.append("%s: %s" % [String(citizen_id), "، ".join(PackedStringArray(roles))])
+	lines.append("شاخه‌های ارتش: " + "، ".join(ARMY_BRANCHES))
+	lines.append("نقش‌ها در این نمونه محلی ذخیره می‌شوند؛ احراز هویت امن و همگام‌سازی آنلاین در مرحله سرور لازم است.")
 	_set_status("\n".join(lines))
 
 func _request_transfer() -> void:
