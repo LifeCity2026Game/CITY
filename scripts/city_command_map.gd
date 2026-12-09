@@ -18,9 +18,10 @@ func _build_map_ui() -> void:
 	layer.name = "CityCommandMapUI"
 	add_child(layer)
 	var open_button := Button.new()
-	open_button.text = "نقشه مدیریتی شهر"
-	open_button.position = Vector2(18, 18)
-	open_button.custom_minimum_size = Vector2(190, 48)
+	open_button.text = "نقشه شهر"
+	open_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	open_button.position = Vector2(-190, 18)
+	open_button.custom_minimum_size = Vector2(172, 48)
 	layer.add_child(open_button)
 
 	_map_panel = PanelContainer.new()
@@ -37,7 +38,7 @@ func _build_map_ui() -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	var title := Label.new()
-	title.text = "نقشه زنده فرماندهی شهر"
+	title.text = "نقشه شهر و موقعیت‌ها"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var close_button := Button.new()
@@ -80,20 +81,14 @@ func _draw_map() -> void:
 		return
 	var rect := _map_canvas.get_rect()
 	_map_canvas.draw_rect(rect, Color(0.055, 0.075, 0.095), true)
-	for x in range(-96, 97, 24):
-		var a := _world_to_map(Vector3(float(x), 0, -WORLD_LIMIT), rect)
-		var b := _world_to_map(Vector3(float(x), 0, WORLD_LIMIT), rect)
-		_map_canvas.draw_line(a, b, Color(0.14, 0.19, 0.22), 1.0)
-	for z in range(-96, 97, 24):
-		var a := _world_to_map(Vector3(-WORLD_LIMIT, 0, float(z)), rect)
-		var b := _world_to_map(Vector3(WORLD_LIMIT, 0, float(z)), rect)
-		_map_canvas.draw_line(a, b, Color(0.14, 0.19, 0.22), 1.0)
-	var road_a := _world_to_map(Vector3(0, 0, -WORLD_LIMIT), rect)
-	var road_b := _world_to_map(Vector3(0, 0, WORLD_LIMIT), rect)
-	_map_canvas.draw_line(road_a, road_b, Color(0.28, 0.32, 0.35), 9.0)
-	road_a = _world_to_map(Vector3(-WORLD_LIMIT, 0, 0), rect)
-	road_b = _world_to_map(Vector3(WORLD_LIMIT, 0, 0), rect)
-	_map_canvas.draw_line(road_a, road_b, Color(0.28, 0.32, 0.35), 9.0)
+	# Match the five-by-five road grid used by the 3D city.
+	for road_coord in [-84.0, -42.0, 0.0, 42.0, 84.0]:
+		var top := _world_to_map(Vector3(road_coord, 0, -WORLD_LIMIT), rect)
+		var bottom := _world_to_map(Vector3(road_coord, 0, WORLD_LIMIT), rect)
+		_map_canvas.draw_line(top, bottom, Color(0.28, 0.32, 0.35), 8.0)
+		var left := _world_to_map(Vector3(-WORLD_LIMIT, 0, road_coord), rect)
+		var right := _world_to_map(Vector3(WORLD_LIMIT, 0, road_coord), rect)
+		_map_canvas.draw_line(left, right, Color(0.28, 0.32, 0.35), 8.0)
 
 	if not is_instance_valid(_world):
 		return
@@ -117,6 +112,12 @@ func _draw_map() -> void:
 			var p := _world_to_map(unit.global_position, rect)
 			_map_canvas.draw_circle(p, 6.0, Color(0.25, 0.65, 1.0))
 			_map_canvas.draw_arc(p, 9.0, 0.0, TAU, 24, Color(0.65, 0.82, 1.0), 1.5)
+
+	var player_node := _world.get_node_or_null("Player")
+	if player_node is Node3D:
+		var player_point := _world_to_map((player_node as Node3D).global_position, rect)
+		_map_canvas.draw_circle(player_point, 7.0, Color(1.0, 0.28, 0.22))
+		_map_canvas.draw_arc(player_point, 11.0, 0.0, TAU, 28, Color(1.0, 0.86, 0.35), 2.0)
 
 func _on_map_input(event: InputEvent) -> void:
 	var selected_position := Vector2.ZERO
