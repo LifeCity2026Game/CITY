@@ -31,7 +31,23 @@ func _ready() -> void:
 
 func _has_command_access() -> bool:
 	var services := get_parent().get_node_or_null("CityServices")
-	return services != null and (services.has_permission("PLAYER-001", "army.command") or services.has_role("PLAYER-001", "فرمانده ارتش"))
+	if services == null:
+		return false
+	if services.has_permission("PLAYER-001", "army.command") or services.has_role("PLAYER-001", "فرمانده ارتش"):
+		return true
+	for branch_name in BRANCHES:
+		if services.has_role("PLAYER-001", "فرمانده " + branch_name):
+			return true
+	return false
+
+func _has_selected_branch_access() -> bool:
+	var services := get_parent().get_node_or_null("CityServices")
+	if services == null:
+		return false
+	if services.has_role("PLAYER-001", "فرمانده ارتش"):
+		return true
+	var selected_branch := _branch_picker.get_item_text(_branch_picker.selected)
+	return services.has_role("PLAYER-001", "فرمانده " + selected_branch)
 
 func open_panel() -> void:
 	if not _has_command_access():
@@ -160,8 +176,8 @@ func set_map_destination(destination_name: String, world_position: Vector3) -> v
 		_status.text = "مقصد از نقشه انتخاب شد: %s. اکنون نوع مأموریت را انتخاب و اعزام کن." % destination_name
 
 func _dispatch_mission() -> void:
-	if not _has_command_access():
-		_status.text = "مجوز فرماندهی معتبر نیست."
+	if not _has_selected_branch_access():
+		_status.text = "برای این شاخه، فرمانده منصوب‌شده یا فرمانده کل لازم است."
 		return
 	if _mission_active:
 		_status.text = "یک مأموریت در حال اجراست."
