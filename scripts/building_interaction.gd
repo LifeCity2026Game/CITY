@@ -170,6 +170,11 @@ func _open_service_panel(building: Node3D) -> void:
 		var army := root.get_node_or_null("ArmyCommandSystem")
 		if army != null:
 			army.open_panel()
+	elif label == "زندان":
+		var economy := root.get_node_or_null("EconomySystem")
+		if economy != null:
+			economy.open_panel()
+			economy._show_prison()
 	elif label.contains("کارخانه") or label.contains("شهرک صنعتی"):
 		var industry := root.get_node_or_null("IndustrySystem")
 		if industry != null:
