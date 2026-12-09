@@ -9,6 +9,7 @@ const TARGETS := {
 	"پایگاه شرقی": Vector3(72, 0, 48)
 }
 const BRANCHES := ["زمینی", "هوایی", "دریایی", "فضایی", "گارد ملی", "گارد ساحلی", "تفنگداران دریایی"]
+const BRANCH_ROLE_MAP := {"زمینی":"فرمانده نیروی زمینی","هوایی":"فرمانده نیروی هوایی","دریایی":"فرمانده نیروی دریایی","فضایی":"فرمانده نیروی فضایی","گارد ملی":"فرمانده گارد ملی","گارد ساحلی":"فرمانده گارد ساحلی","تفنگداران دریایی":"فرمانده تفنگداران دریایی"}
 const UNIT_SPEED := 7.0
 
 var _target_picker: OptionButton
@@ -36,7 +37,7 @@ func _has_command_access() -> bool:
 	if services.has_permission("PLAYER-001", "army.command") or services.has_role("PLAYER-001", "فرمانده ارتش"):
 		return true
 	for branch_name in BRANCHES:
-		if services.has_role("PLAYER-001", "فرمانده " + branch_name):
+		if services.has_role("PLAYER-001", String(BRANCH_ROLE_MAP[branch_name])):
 			return true
 	return false
 
@@ -47,7 +48,7 @@ func _has_selected_branch_access() -> bool:
 	if services.has_role("PLAYER-001", "فرمانده ارتش"):
 		return true
 	var selected_branch := _branch_picker.get_item_text(_branch_picker.selected)
-	return services.has_role("PLAYER-001", "فرمانده " + selected_branch)
+	return services.has_role("PLAYER-001", String(BRANCH_ROLE_MAP.get(selected_branch, "")))
 
 func open_panel() -> void:
 	if not _has_command_access():
