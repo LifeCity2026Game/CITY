@@ -374,6 +374,42 @@ func _run_checks() -> void:
 		_fail("Same-Wi-Fi multiplayer room system did not initialize")
 		return
 
+	var map_system := game.get_node_or_null("CityCommandMap")
+	if map_system == null:
+		_fail("City map and search system did not initialize")
+		return
+	map_system.call("_search_address", "بانک مرکزی")
+	if not bool(map_system.get("_has_destination")):
+		_fail("City map search could not find the Central Bank")
+		return
+	var map_button := map_system.get_node_or_null("CityCommandMapUI/Button") as Button
+	if map_button == null or map_button.position.x < 0.0:
+		_fail("City map launcher is missing or overlaps the creator launcher")
+		return
+	var legacy_phone_button := game.get("phone_hud_button") as Button
+	if legacy_phone_button == null or legacy_phone_button.visible:
+		_fail("Duplicate phone button is still visible on the mobile HUD")
+		return
+	ui_hub.toggle_phone()
+	if not bool(ui_hub.get("_phone_panel").visible):
+		_fail("Phone button did not open the citizen phone")
+		return
+	ui_hub.call("_open_internet_bank")
+	if not bool(economy.get("_panel").visible):
+		_fail("Phone internet-banking action did not open the bank panel")
+		return
+	var creator_panel := game.get_node_or_null("CreatorPanel")
+	creator_panel.call("_open_central_bank")
+	await process_frame
+	if not bool(economy.get("_panel").visible) or economy.call("_find_action_button", economy.get("_panel"), "فهرست حساب‌های بانک مرکزی") == null:
+		_fail("Creator Central Bank button did not route to its matching section")
+		return
+	creator_panel.call("_open_role_assignment")
+	await process_frame
+	if not bool(services.get("_panel").visible) or services.call("_find_action_button", services.get("_panel"), "انتصاب نقش به شهروند") == null:
+		_fail("Creator role assignment button did not route to its matching section")
+		return
+
 	print("LIFE_CITY_BUILDINGS_ECONOMY_INDUSTRY_ROLE_SMOKE_TEST_PASS")
 	game.queue_free()
 	quit(0)
