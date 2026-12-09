@@ -23,7 +23,9 @@ func _run_checks() -> void:
 	var services := game.get_node_or_null("CityServices")
 	var industry := game.get_node_or_null("IndustrySystem")
 	var building_interaction := game.get_node_or_null("BuildingInteraction")
-	if player == null or economy == null or registry == null or services == null or industry == null or building_interaction == null:
+	var ownership := game.get_node_or_null("OwnershipRegistry")
+	var ui_hub := game.get_node_or_null("UIHub")
+	if player == null or economy == null or registry == null or services == null or industry == null or building_interaction == null or ownership == null or ui_hub == null:
 		_fail("One or more core LIFE CITY systems did not initialize")
 		return
 
@@ -122,10 +124,6 @@ func _run_checks() -> void:
 		_fail("Creator could not assign a management role to an NPC")
 		return
 
-	var ownership := game.get_node_or_null("OwnershipRegistry")
-	if ownership == null:
-		_fail("Persistent ownership registry did not initialize")
-		return
 	var deed_id: String = ownership.register_deed("home", "PLAYER-001", {"name":"آزمون ملک","address":"نشانی آزمایشی"})
 	if deed_id.is_empty():
 		_fail("Deed registration failed")
