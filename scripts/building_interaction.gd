@@ -5,6 +5,7 @@ var player: CharacterBody3D
 var nearby_building: Node3D
 var active_building: Node3D
 var _button: Button
+var _panel: PanelContainer
 var _floors: OptionButton
 var _hint: Label
 var _layer: CanvasLayer
@@ -23,14 +24,17 @@ func _process(_delta: float) -> void:
 			_floors.visible = false
 			_button.text = "ورود به ساختمان"
 			nearby_building = _find_nearby_building()
+			_panel.visible = is_instance_valid(nearby_building)
 			_update_hint()
 			return
 		nearby_building = active_building
+		_panel.visible = true
 		_button.text = "خروج از ساختمان"
 		_floors.visible = int(active_building.get_meta("building_floors", 1)) > 1
 		_update_hint()
 		return
 	nearby_building = _find_nearby_building()
+	_panel.visible = is_instance_valid(nearby_building)
 	_button.visible = is_instance_valid(nearby_building)
 	_floors.visible = false
 	_update_hint()
@@ -40,17 +44,16 @@ func _build_ui() -> void:
 	_layer.name = "BuildingInteractionUI"
 	_layer.layer = 18
 	add_child(_layer)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
-	panel.offset_left = 12
-	panel.offset_right = -12
-	panel.offset_top = -126
-	panel.offset_bottom = -12
-	_layer.add_child(panel)
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_panel.offset_left = -250
+	_panel.offset_right = -14
+	_panel.offset_top = 16
+	_panel.offset_bottom = 154
+	_panel.visible = false
+	_layer.add_child(_panel)
 	var row := VBoxContainer.new()
-	panel.add_child(row)
+	_panel.add_child(row)
 	_hint = Label.new()
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.text = "برای ورود به ساختمان به ورودی نزدیک شو."
