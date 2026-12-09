@@ -100,7 +100,7 @@ func _build_panel() -> void:
 	add_child(layer)
 	var open_button := Button.new()
 	open_button.text = "فرماندهی ارتش"
-	open_button.position = Vector2(18, 344)
+	open_button.position = Vector2(18, 78)
 	open_button.custom_minimum_size = Vector2(170, 44)
 	layer.add_child(open_button)
 	_panel = PanelContainer.new()
