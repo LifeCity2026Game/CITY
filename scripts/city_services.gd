@@ -41,6 +41,7 @@ var _assigned_roles: Dictionary = {}
 var _sim_active := false
 var _data_days := 0
 var _marriage_records: Array = []
+var _property_transfers: Array = []
 var _orders: Array = []
 var _panel: PanelContainer
 var _status: Label
@@ -99,6 +100,7 @@ func _load_state() -> void:
 		_sim_active = bool(cfg.get_value("city", "sim", false))
 		_data_days = int(cfg.get_value("city", "data_days", 0))
 		_marriage_records = cfg.get_value("city", "marriages", [])
+		_property_transfers = cfg.get_value("city", "property_transfers", [])
 		_orders = cfg.get_value("city", "orders", [])
 		_delivered_inventory = cfg.get_value("city", "delivered_inventory", [])
 		_last_payroll_day = int(cfg.get_value("city", "last_payroll_day", 1))
@@ -112,6 +114,7 @@ func _save_state() -> void:
 	cfg.set_value("city", "sim", _sim_active)
 	cfg.set_value("city", "data_days", _data_days)
 	cfg.set_value("city", "marriages", _marriage_records)
+	cfg.set_value("city", "property_transfers", _property_transfers)
 	cfg.set_value("city", "orders", _orders)
 	cfg.set_value("city", "delivered_inventory", _delivered_inventory)
 	cfg.set_value("city", "last_payroll_day", _last_payroll_day)
@@ -231,7 +234,8 @@ func _purchase(amount: int, item_name: String) -> bool:
 func _buy_property() -> void:
 	var p: Dictionary = PROPERTY_CATALOG[_catalog.selected]
 	if _purchase(int(p.price), String(p.name)):
-		_properties.append({"name":p.name,"address":p.address,"owner":_owner_id,"furnished":false})
+		var certificate_id := "DEED-%06d" % (int(Time.get_unix_time_from_system()) % 1000000)
+		_properties.append({"name":p.name,"address":p.address,"owner":_owner_id,"furnished":false,"certificate_id":certificate_id,"history":[{"day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"action":"صدور سند اولیه"}]})
 		if _registry != null:
 			_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
 			_registry.update_citizen_field(_owner_id, "home_addresses", _owned_home_addresses())
@@ -257,7 +261,7 @@ func _show_properties() -> void:
 	var lines := ["املاک ثبت‌شده:"]
 	for p in _properties:
 		if String(p.get("owner","")) == _owner_id:
-			lines.append("%s | %s | %s" % [p.name,p.address,"مبله" if p.get("furnished",false) else "خالی"])
+			lines.append("%s | %s | سند %s | %s" % [String(p.get("name","")),String(p.get("address","")),String(p.get("certificate_id","ثبت‌نشده")),"مبله" if p.get("furnished",false) else "خالی"])
 	_set_status("\n".join(lines))
 
 func _refresh_property_picker() -> void:
@@ -395,9 +399,13 @@ func _register_marriage() -> void:
 	if partner.is_empty():
 		_set_status("نام یا شناسه طرف دوم را وارد کن.")
 		return
-	_marriage_records.append({"person_a":_owner_id,"person_b":partner,"day":_economy.game_day if _economy != null else 1})
+	_marriage_records.append({"person_a":_owner_id,"person_b":partner,"day":_economy.game_day if _economy != null else 1,"status":"ثبت‌شده"})
+	if _registry != null:
+		_registry.update_citizen_field(_owner_id,"marital_status","متأهل")
+		if not _registry.get_profile(partner).is_empty():
+			_registry.update_citizen_field(partner,"marital_status","متأهل")
 	_save_state()
-	_set_status("درخواست ثبت عقد با %s ثبت شد. مراسم تالار جداگانه قابل برنامه‌ریزی است." % partner)
+	_set_status("ثبت ازدواج با %s انجام شد و وضعیت تأهل در پرونده شهروندی به‌روزرسانی شد." % partner)
 
 func _show_marriages() -> void:
 	var lines := ["سوابق عقد:"]
@@ -437,7 +445,44 @@ func _show_roles() -> void:
 	_set_status("\n".join(lines))
 
 func _request_transfer() -> void:
-	_set_status("درخواست انتقال مالکیت در نسخه آزمایشی ثبت می‌شود؛ انتقال قطعی تا پیاده‌سازی تأیید دوطرفه و سند امن غیرفعال است.")
+	var target_id := _target.text.strip_edges()
+	var property_index := _selected_owned_property_index()
+	if target_id.is_empty() or _registry == null or _registry.get_profile(target_id).is_empty():
+		_set_status("شناسه مالک جدید در وزارت اطلاعات پیدا نشد.")
+		return
+	if property_index < 0:
+		_set_status("ابتدا یکی از املاک خودت را از فهرست انتخاب کن.")
+		return
+	var property: Dictionary = _properties[property_index]
+	var previous_owner := String(property.get("owner",""))
+	if previous_owner == target_id:
+		_set_status("این شهروند از قبل مالک این ملک است.")
+		return
+	var history: Array = property.get("history",[])
+	history.append({"day":int(_economy.game_day) if _economy != null else 1,"owner":target_id,"previous_owner":previous_owner,"action":"انتقال مالکیت"})
+	property["owner"] = target_id
+	property["history"] = history
+	_properties[property_index] = property
+	_property_transfers.append({"certificate_id":String(property.get("certificate_id","")),"from":previous_owner,"to":target_id,"day":int(_economy.game_day) if _economy != null else 1})
+	var old_homes: Array = []
+	var old_addresses: Array = []
+	var new_homes: Array = []
+	var new_addresses: Array = []
+	for owned in _properties:
+		var owner_id := String(owned.get("owner",""))
+		if owner_id == previous_owner:
+			old_homes.append(String(owned.get("name","")))
+			old_addresses.append(String(owned.get("address","")))
+		if owner_id == target_id:
+			new_homes.append(String(owned.get("name","")))
+			new_addresses.append(String(owned.get("address","")))
+	_registry.update_citizen_field(previous_owner,"homes",old_homes)
+	_registry.update_citizen_field(previous_owner,"home_addresses",old_addresses)
+	_registry.update_citizen_field(target_id,"homes",new_homes)
+	_registry.update_citizen_field(target_id,"home_addresses",new_addresses)
+	_save_state()
+	_refresh_property_picker()
+	_set_status("سند %s به %s منتقل شد. تاریخچه انتقال در سوابق مالکیت ثبت شد." % [String(property.get("certificate_id","")),target_id])
 
 func _place_order() -> void:
 	var item: Dictionary = SHOP_CATALOG[_service.selected]
