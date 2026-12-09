@@ -212,7 +212,8 @@ func sell_shares(factory_id: String, share_type: String, quantity: int, seller_i
 	var owned := int(category.get(seller_id,0))
 	if quantity > owned:
 		return false
-	var unit_price := int(factory.investment_price) if share_type == "investment" else int(factory.management_price)
+	var current_investment_price := int(_factories[factory_id].get("investment_price_current", factory.investment_price))
+	var unit_price := current_investment_price if share_type == "investment" else current_investment_price * 100
 	var proceeds := unit_price * quantity
 	if _economy == null or not _economy.deposit(seller_id,proceeds,pin):
 		return false
