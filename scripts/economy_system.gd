@@ -297,7 +297,6 @@ func issue_check(account_id: String, amount: int, pin: String, due_days: int, it
 		if exceptions <= 0:
 			return ""
 		_check_exceptions[account_id] = exceptions - 1
-		return ""
 	var check_id := "CHK-%06d" % (randi() % 1000000)
 	while _checks.has(check_id):
 		check_id = "CHK-%06d" % (randi() % 1000000)
