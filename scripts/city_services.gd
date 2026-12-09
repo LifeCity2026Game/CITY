@@ -5,19 +5,63 @@ class_name LifeCityCityServices
 ## Online persistence and trusted role checks require a server backend.
 const SAVE_PATH := "user://lifecity_services.cfg"
 const PROPERTY_CATALOG := [
-	{"name":"خانه اقتصادی","price":85000,"address":"جنوب شهر، خیابان بهار"},
-	{"name":"خانه جنوب شهر","price":125000,"address":"جنوب شهر، بلوار فرهنگ"},
-	{"name":"ویلای شمال شهر","price":420000,"address":"شمال شهر، خیابان سرو"},
-	{"name":"پنت‌هاوس","price":680000,"address":"مرکز شهر، برج آسمان"},
-	{"name":"عمارت لوکس","price":1200000,"address":"شمال شهر، بلوار قصر"}
+	{"name":"خانه اقتصادی","price":500000,"address":"جنوب شهر، خیابان بهار","area_m2":70},
+	{"name":"آپارتمان جنوب شهر","price":800000,"address":"جنوب شهر، بلوار فرهنگ","area_m2":90},
+	{"name":"آپارتمان معمولی","price":1200000,"address":"مرکز شهر، خیابان آزادی","area_m2":110},
+	{"name":"آپارتمان شمال شهر","price":2500000,"address":"شمال شهر، بلوار سرو","area_m2":140},
+	{"name":"ویلای شمال شهر","price":5000000,"address":"شمال شهر، خیابان سرو","area_m2":240},
+	{"name":"پنت‌هاوس","price":8000000,"address":"مرکز شهر، برج آسمان","area_m2":210},
+	{"name":"عمارت لوکس","price":15000000,"address":"شمال شهر، بلوار قصر","area_m2":480},
+	{"name":"پارکینگ اختصاصی","price":100000,"address":"مرکز شهر، پارکینگ مرکزی","area_m2":18}
 ]
 const SHOP_CATALOG := [
-	{"name":"یخچال","price":18000,"category":"لوازم خانگی"},
-	{"name":"مبل","price":12000,"category":"لوازم خانگی"},
-	{"name":"تلویزیون","price":22000,"category":"لوازم دیجیتال"},
-	{"name":"گوشی","price":30000,"category":"لوازم دیجیتال"},
-	{"name":"لباس","price":4500,"category":"پوشاک"},
-	{"name":"سیم‌کارت","price":2500,"category":"مخابرات"}
+	{"name":"یخچال معمولی","price":30000,"category":"لوازم خانگی"},
+	{"name":"یخچال سایدبای‌ساید","price":70000,"category":"لوازم خانگی"},
+	{"name":"ماشین لباسشویی","price":35000,"category":"لوازم خانگی"},
+	{"name":"ماشین ظرفشویی","price":38000,"category":"لوازم خانگی"},
+	{"name":"اجاق گاز","price":15000,"category":"لوازم خانگی"},
+	{"name":"فر","price":25000,"category":"لوازم خانگی"},
+	{"name":"مایکروویو","price":12000,"category":"لوازم خانگی"},
+	{"name":"کولر آبی","price":18000,"category":"لوازم خانگی"},
+	{"name":"کولر گازی","price":35000,"category":"لوازم خانگی"},
+	{"name":"بخاری","price":8000,"category":"لوازم خانگی"},
+	{"name":"پکیج","price":25000,"category":"لوازم خانگی"},
+	{"name":"تلویزیون معمولی","price":25000,"category":"لوازم خانگی"},
+	{"name":"تلویزیون بزرگ","price":55000,"category":"لوازم خانگی"},
+	{"name":"مبل راحتی","price":28000,"category":"لوازم خانگی"},
+	{"name":"تخت خواب","price":18000,"category":"لوازم خانگی"},
+	{"name":"میز ناهارخوری","price":12000,"category":"لوازم خانگی"},
+	{"name":"کمد لباس","price":9000,"category":"لوازم خانگی"},
+	{"name":"فرش","price":8000,"category":"لوازم خانگی"},
+	{"name":"پرده","price":3000,"category":"لوازم خانگی"},
+	{"name":"لوستر","price":5000,"category":"لوازم خانگی"},
+	{"name":"گوشی اقتصادی","price":15000,"category":"لوازم دیجیتال"},
+	{"name":"گوشی میان‌رده","price":35000,"category":"لوازم دیجیتال"},
+	{"name":"گوشی پرچم‌دار","price":70000,"category":"لوازم دیجیتال"},
+	{"name":"لپ‌تاپ معمولی","price":45000,"category":"لوازم دیجیتال"},
+	{"name":"لپ‌تاپ حرفه‌ای","price":90000,"category":"لوازم دیجیتال"},
+	{"name":"کامپیوتر اداری","price":50000,"category":"لوازم دیجیتال"},
+	{"name":"کامپیوتر گیمینگ","price":120000,"category":"لوازم دیجیتال"},
+	{"name":"مانیتور","price":20000,"category":"لوازم دیجیتال"},
+	{"name":"کنسول بازی","price":55000,"category":"لوازم دیجیتال"},
+	{"name":"هدفون","price":5000,"category":"لوازم دیجیتال"},
+	{"name":"اسپیکر","price":8000,"category":"لوازم دیجیتال"},
+	{"name":"کیبورد و موس","price":4000,"category":"لوازم دیجیتال"},
+	{"name":"تی‌شرت","price":1000,"category":"پوشاک"},
+	{"name":"شلوار","price":2000,"category":"پوشاک"},
+	{"name":"کفش","price":3500,"category":"پوشاک"},
+	{"name":"کت و شلوار","price":8000,"category":"پوشاک"},
+	{"name":"لباس رسمی","price":5000,"category":"پوشاک"},
+	{"name":"لباس ورزشی","price":3000,"category":"پوشاک"},
+	{"name":"کلاه","price":1000,"category":"پوشاک"},
+	{"name":"کیف","price":3000,"category":"پوشاک"},
+	{"name":"ساعت معمولی","price":4000,"category":"طلا و وسایل شخصی"},
+	{"name":"ساعت لوکس","price":30000,"category":"طلا و وسایل شخصی"},
+	{"name":"انگشتر طلا","price":12000,"category":"طلا و وسایل شخصی"},
+	{"name":"گردنبند طلا","price":20000,"category":"طلا و وسایل شخصی"},
+	{"name":"دستبند طلا","price":15000,"category":"طلا و وسایل شخصی"},
+	{"name":"سیم‌کارت معمولی","price":500,"category":"مخابرات"},
+	{"name":"سیم‌کارت ویژه","price":2000,"category":"مخابرات"}
 ]
 const JOB_WAGES := {
 	"کارگر کارخانه":20000,"کارمند فروشگاه":21000,"کارمند مخابرات":21000,"فروشنده خودرو":23000,
@@ -54,6 +98,7 @@ var _job_picker: OptionButton
 var _property_picker: OptionButton
 var _role_picker: OptionButton
 var _delivered_inventory: Array = []
+var _purchased_inventory: Array = []
 var _owner_id := "PLAYER-001"
 
 func _ready() -> void:
@@ -103,6 +148,7 @@ func _load_state() -> void:
 		_property_transfers = cfg.get_value("city", "property_transfers", [])
 		_orders = cfg.get_value("city", "orders", [])
 		_delivered_inventory = cfg.get_value("city", "delivered_inventory", [])
+		_purchased_inventory = cfg.get_value("city", "purchased_inventory", [])
 		_last_payroll_day = int(cfg.get_value("city", "last_payroll_day", 1))
 
 func _save_state() -> void:
@@ -117,6 +163,7 @@ func _save_state() -> void:
 	cfg.set_value("city", "property_transfers", _property_transfers)
 	cfg.set_value("city", "orders", _orders)
 	cfg.set_value("city", "delivered_inventory", _delivered_inventory)
+	cfg.set_value("city", "purchased_inventory", _purchased_inventory)
 	cfg.set_value("city", "last_payroll_day", _last_payroll_day)
 	cfg.save(SAVE_PATH)
 
@@ -188,7 +235,8 @@ func _build_ui() -> void:
 	_refresh_property_picker()
 	var rows := [
 		[["خرید ملک", _buy_property],["دارایی‌های من", _show_properties]],
-		[["خرید وسیله خانه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
+		[["خرید کالا از فروشگاه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
+		[["نمایش دارایی‌های خریداری‌شده", _show_purchased_inventory],["فهرست محصولات فروشگاه", func(): _set_status("تعداد کالاهای قابل خرید: %d" % SHOP_CATALOG.size())]],
 		[["موجودی سفارش‌های تحویل‌شده", _show_delivered_inventory],["به‌روزرسانی فهرست خانه‌ها", _refresh_property_picker]],
 		[["درخواست شغل", _apply_job],["تأیید/اعطای شغل (سازنده)", _approve_job]],
 		[["وضعیت درخواست‌ها", _show_jobs],["پرداخت حقوق روزانه", func(): _pay_daily_wages(int(_economy.game_day) if _economy != null else 1)]],
@@ -235,7 +283,7 @@ func _buy_property() -> void:
 	var p: Dictionary = PROPERTY_CATALOG[_catalog.selected]
 	if _purchase(int(p.price), String(p.name)):
 		var certificate_id := "DEED-%06d" % (int(Time.get_unix_time_from_system()) % 1000000)
-		_properties.append({"name":p.name,"address":p.address,"owner":_owner_id,"furnished":false,"certificate_id":certificate_id,"history":[{"day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"action":"صدور سند اولیه"}]})
+		_properties.append({"name":p.name,"address":p.address,"area_m2":int(p.get("area_m2",0)),"price":int(p.price),"purchase_date":Time.get_datetime_string_from_system(),"purchase_day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"furnished":false,"certificate_id":certificate_id,"history":[{"day":int(_economy.game_day) if _economy != null else 1,"owner":_owner_id,"action":"صدور سند اولیه"}]})
 		if _registry != null:
 			_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
 			_registry.update_citizen_field(_owner_id, "home_addresses", _owned_home_addresses())
@@ -261,7 +309,7 @@ func _show_properties() -> void:
 	var lines := ["املاک ثبت‌شده:"]
 	for p in _properties:
 		if String(p.get("owner","")) == _owner_id:
-			lines.append("%s | %s | سند %s | %s | تاریخچه: %s" % [String(p.get("name","")),String(p.get("address","")),String(p.get("certificate_id","ثبت‌نشده")),"مبله" if p.get("furnished",false) else "خالی",str(p.get("history",[]))])
+			lines.append("%s | %s | %d متر | خرید: %s | سند %s | %s | تاریخچه: %s" % [String(p.get("name","")),String(p.get("address","")),int(p.get("area_m2",0)),String(p.get("purchase_date","ثبت‌نشده")),String(p.get("certificate_id","ثبت‌نشده")),"مبله" if p.get("furnished",false) else "خالی",str(p.get("history",[]))])
 	_set_status("\n".join(lines))
 
 func _refresh_property_picker() -> void:
@@ -285,23 +333,31 @@ func _selected_owned_property_index() -> int:
 	return -1
 
 func _buy_shop_item() -> void:
-	var property_index := _selected_owned_property_index()
-	if property_index < 0:
-		_set_status("ابتدا یک خانه متعلق به خودت بخر و از فهرست انتخاب کن.")
+	if _service.selected < 0 or _service.selected >= SHOP_CATALOG.size():
+		_set_status("ابتدا کالا را انتخاب کن.")
 		return
 	var item: Dictionary = SHOP_CATALOG[_service.selected]
 	if not _purchase(int(item.price), String(item.name)):
 		_set_status("خرید ناموفق؛ رمز یا موجودی را بررسی کن.")
 		return
-	var key := String(_properties[property_index].get("address", ""))
-	if not _furnishings.has(key):
-		_furnishings[key] = []
-	_furnishings[key].append(item.name)
-	_properties[property_index]["furnished"] = true
-	if _registry != null:
-		_registry.update_citizen_field(_owner_id, "homes", _owned_home_names())
+	if String(item.category) == "لوازم خانگی":
+		var property_index := _selected_owned_property_index()
+		if property_index < 0:
+			_set_status("خرید انجام شد، اما برای ثبت وسیله در خانه باید ملک خودت را انتخاب کنی.")
+			_purchased_inventory.append({"name":String(item.name),"category":String(item.category),"day":int(_economy.game_day)})
+		else:
+			var key := String(_properties[property_index].get("address", ""))
+			if not _furnishings.has(key):
+				_furnishings[key] = []
+			_furnishings[key].append(item.name)
+			_properties[property_index]["furnished"] = true
+	else:
+		_purchased_inventory.append({"name":String(item.name),"category":String(item.category),"day":int(_economy.game_day)})
 	_save_state()
-	_set_status("%s به وسایل خانه «%s» اضافه شد." % [String(item.name), key])
+	_set_status("خرید %s با موفقیت ثبت شد." % String(item.name))
+
+func _show_purchased_inventory() -> void:
+	_set_status("دارایی‌های خریداری‌شده:\\n%s" % str(_purchased_inventory))
 
 func _show_furnishings() -> void:
 	var lines := ["وسایل خانه‌های متعلق به تو:"]
