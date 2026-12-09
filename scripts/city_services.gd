@@ -103,6 +103,7 @@ var _catalog: OptionButton
 var _service: OptionButton
 var _job_picker: OptionButton
 var _property_picker: OptionButton
+var _deed_picker: OptionButton
 var _role_picker: OptionButton
 var _delivered_inventory: Array = []
 var _purchased_inventory: Array = []
@@ -187,6 +188,7 @@ func _save_state() -> void:
 func open_panel() -> void:
 	_panel.visible = true
 	_refresh_citizen_picker()
+	_refresh_deed_picker()
 	_refresh_status()
 
 func _build_ui() -> void:
@@ -261,6 +263,10 @@ func _build_ui() -> void:
 	_property_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(_property_picker)
 	_refresh_property_picker()
+	_deed_picker = OptionButton.new()
+	_deed_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.add_child(_deed_picker)
+	_refresh_deed_picker()
 	var rows := [
 		[["خرید ملک", _buy_property],["دارایی‌های من", _show_properties]],
 		[["خرید کالا از فروشگاه", _buy_shop_item],["وسایل خانه من", _show_furnishings]],
@@ -341,6 +347,7 @@ func _buy_property() -> void:
 			_registry.update_citizen_field(_owner_id, "home_addresses", _owned_home_addresses())
 		_save_state()
 		_refresh_property_picker()
+		_refresh_deed_picker()
 		_set_status("ملک خریداری شد و خالی است: %s. برای چیدمان، ابتدا همان خانه را از فهرست انتخاب کن." % p.address)
 	else:
 		_set_status("خرید ملک انجام نشد؛ رمز یا موجودی حساب را بررسی کن.")
@@ -374,6 +381,18 @@ func _refresh_property_picker() -> void:
 		var index := _property_picker.item_count
 		_property_picker.add_item("%s | %s" % [String(property.get("name", "ملک")), String(property.get("address", ""))])
 		_property_picker.set_item_metadata(index, String(property.get("address", "")))
+
+func _refresh_deed_picker() -> void:
+	if not is_instance_valid(_deed_picker) or _ownership == null:
+		return
+	_deed_picker.clear()
+	for deed in _ownership.get_deeds_for_owner(_owner_id):
+		if bool(deed.get("void",false)):
+			continue
+		var deed_id := String(deed.get("id",""))
+		var index := _deed_picker.item_count
+		_deed_picker.add_item("%s | %s" % [String(deed.get("kind","")),deed_id])
+		_deed_picker.set_item_metadata(index,deed_id)
 
 func _selected_owned_property_index() -> int:
 	if not is_instance_valid(_property_picker) or _property_picker.item_count == 0:
@@ -703,26 +722,22 @@ func _show_permissions() -> void:
 
 func _request_transfer() -> void:
 	var target_id := _target.text.strip_edges()
-	var property_index := _selected_owned_property_index()
 	if target_id.is_empty() or _registry == null or _registry.get_profile(target_id).is_empty():
 		_set_status("شناسه مالک جدید در وزارت اطلاعات پیدا نشد.")
 		return
-	if property_index < 0:
-		_set_status("ابتدا یکی از املاک خودت را از فهرست انتخاب کن.")
+	if _ownership == null or _deed_picker.item_count == 0:
+		_set_status("سند قابل انتقالی در فهرست وجود ندارد.")
 		return
-	if _ownership == null:
-		_set_status("دفتر رسمی مالکیت در دسترس نیست.")
-		return
-	var property: Dictionary = _properties[property_index]
-	var deed_id := String(property.get("ledger_deed_id", ""))
-	if deed_id.is_empty():
-		_set_status("برای این ملک سند رسمی دفتر مالکیت وجود ندارد؛ انتقال متوقف شد.")
+	var deed_id := String(_deed_picker.get_item_metadata(_deed_picker.selected))
+	var deed: Dictionary = _ownership.get_deed(deed_id)
+	if deed.is_empty() or String(deed.get("owner","")) != _owner_id or bool(deed.get("locked",false)):
+		_set_status("سند انتخاب‌شده متعلق به تو نیست یا در وثیقه است.")
 		return
 	var transfer_id: String = _ownership.propose_transfer(deed_id, _owner_id, target_id)
 	if transfer_id.is_empty():
-		_set_status("پیشنهاد انتقال ساخته نشد؛ مالکیت، قفل سند یا پیشنهاد قبلی را بررسی کن.")
+		_set_status("پیشنهاد انتقال ساخته نشد؛ ممکن است پیشنهاد دیگری باز باشد.")
 		return
-	_set_status("پیشنهاد انتقال %s برای %s ثبت شد. مالکیت تا تأیید گیرنده تغییر نمی‌کند." % [transfer_id, target_id])
+	_set_status("پیشنهاد انتقال %s برای %s ثبت شد. گیرنده باید کد را تأیید کند." % [transfer_id, target_id])
 
 func _accept_transfer_offer() -> void:
 	if _ownership == null:
@@ -746,6 +761,7 @@ func _accept_transfer_offer() -> void:
 	_sync_property_profiles()
 	_save_state()
 	_refresh_property_picker()
+	_refresh_deed_picker()
 	_set_status("انتقال سند %s تأیید شد و مالکیت به‌روزرسانی شد." % deed_id)
 
 func _reject_transfer_offer() -> void:
@@ -762,6 +778,11 @@ func _sync_property_profiles() -> void:
 	if _registry == null:
 		return
 	var owner_ids: Array[String] = [_owner_id]
+	if _registry != null:
+		for profile in _registry.get_all_profiles():
+			var profile_id := String(profile.get("id",""))
+			if not profile_id.is_empty() and not owner_ids.has(profile_id):
+				owner_ids.append(profile_id)
 	for property in _properties:
 		var owner_id := String(property.get("owner", ""))
 		if not owner_id.is_empty() and not owner_ids.has(owner_id):
