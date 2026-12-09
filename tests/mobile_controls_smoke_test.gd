@@ -50,13 +50,13 @@ func _run_checks() -> void:
 
 	var army_height := float(army_hq.get_meta("building_height"))
 	var army_depth := float(army_hq.get_meta("building_depth"))
-	var entrance_position := army_hq.to_global(Vector3(0.0, -army_height * 0.5 + 1.0, army_depth * 0.5 + 1.4))
-	player.global_position = entrance_position
+	var approach_position := army_hq.to_global(Vector3(0.0, -army_height * 0.5 + 1.0, army_depth * 0.5 + 3.0))
+	player.global_position = approach_position
 	building_interaction._process(0.016)
 	if building_interaction.get("_door_building") != army_hq or not bool(army_hq.get_meta("door_is_open", false)):
 		_fail("Automatic entrance door did not open when the player approached")
 		return
-	player.global_position = army_hq.to_global(Vector3(0.0, -army_height * 0.5 + 1.0, 0.0))
+	player.global_position = army_hq.to_global(Vector3(0.0, -army_height * 0.5 + 1.0, army_depth * 0.5 - 0.5))
 	building_interaction._process(0.016)
 	if building_interaction.active_building != army_hq:
 		_fail("Player could not enter the building by walking through its entrance")
