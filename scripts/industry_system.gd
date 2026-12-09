@@ -4,13 +4,13 @@ class_name LifeCityIndustrySystem
 const SAVE_PATH := "user://lifecity_industries.cfg"
 const TOTAL_SHARES := 1000
 const FACTORIES := [
-	{"id":"clothing","name":"پوشاک","product":"لباس","investment_price":1000,"management_price":5000},
-	{"id":"food","name":"مواد غذایی","product":"مواد غذایی","investment_price":1500,"management_price":7500},
-	{"id":"appliances","name":"لوازم خانگی","product":"لوازم خانگی","investment_price":2000,"management_price":10000},
-	{"id":"digital","name":"دیجیتال","product":"کالای دیجیتال","investment_price":3000,"management_price":15000},
-	{"id":"construction","name":"ساختمان","product":"مصالح و خدمات ساخت‌وساز","investment_price":4000,"management_price":20000},
-	{"id":"automotive","name":"خودروسازی","product":"قطعات خودرو","investment_price":6000,"management_price":30000},
-	{"id":"defense","name":"صنایع دفاعی","product":"تجهیزات پشتیبانی","investment_price":7000,"management_price":35000}
+	{"id":"clothing","name":"پوشاک","product":"لباس","investment_price":1000,"management_price":40000000},
+	{"id":"food","name":"مواد غذایی","product":"مواد غذایی","investment_price":1500,"management_price":60000000},
+	{"id":"appliances","name":"لوازم خانگی","product":"لوازم خانگی","investment_price":2000,"management_price":4000000},
+	{"id":"digital","name":"دیجیتال","product":"کالای دیجیتال","investment_price":3000,"management_price":6000000},
+	{"id":"construction","name":"ساختمان","product":"مصالح و خدمات ساخت‌وساز","investment_price":4000,"management_price":400000},
+	{"id":"automotive","name":"خودروسازی","product":"قطعات خودرو","investment_price":6000,"management_price":600000},
+	{"id":"defense","name":"صنایع دفاعی","product":"تجهیزات پشتیبانی","investment_price":7000,"management_price":700000}
 ]
 
 var _economy: Node
