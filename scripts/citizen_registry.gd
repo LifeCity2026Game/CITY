@@ -40,10 +40,18 @@ func register_citizen(citizen_id: String, display_name: String, kind: String, jo
 	profile["home_addresses"] = profile.get("home_addresses", [])
 	profile["roles"] = profile.get("roles", [])
 	profile["shares"] = profile.get("shares", [])
-	profile["shares"] = profile.get("shares", [])
+	profile["phone_numbers"] = profile.get("phone_numbers", [])
 	_profiles[citizen_id] = profile
 	_save_profiles()
 	_refresh_list()
+
+func get_all_profiles() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var ids := _profiles.keys()
+	ids.sort()
+	for citizen_id in ids:
+		result.append(_profiles[citizen_id].duplicate(true))
+	return result
 
 func get_profile(citizen_id: String) -> Dictionary:
 	return _profiles.get(citizen_id, {}).duplicate(true)
@@ -55,7 +63,7 @@ func register_online_player(player_id: String, display_name: String, job: String
 func update_citizen_field(citizen_id: String, field_name: String, value: Variant) -> bool:
 	if not _profiles.has(citizen_id):
 		return false
-	if not ["job", "marital_status", "homes", "cars", "home_addresses", "roles", "shares"].has(field_name):
+	if not ["job", "marital_status", "homes", "cars", "home_addresses", "roles", "shares", "phone_numbers"].has(field_name):
 		return false
 	_profiles[citizen_id][field_name] = value
 	_save_profiles()
@@ -184,14 +192,17 @@ func _show_details(citizen_id: String) -> void:
 	var account_lines: Array[String] = []
 	var transaction_lines: Array[String] = []
 	if _economy != null:
-		var account_ids: Array[String] = _economy.get_account_ids_for_owner(String(p.get("name", citizen_id)))
+		var account_ids: Array[String] = _economy.get_account_ids_for_owner(citizen_id)
+		for named_account_id in _economy.get_account_ids_for_owner(String(p.get("name", citizen_id))):
+			if not account_ids.has(named_account_id):
+				account_ids.append(named_account_id)
 		if not account_id.is_empty() and not account_ids.has(account_id):
 			account_ids.append(account_id)
 		for linked_account_id in account_ids:
 			var snapshot: Dictionary = _economy.get_account_snapshot(linked_account_id)
 			if snapshot.is_empty():
 				continue
-			account_lines.append("%s | حساب %d | %s سکه" % [linked_account_id, int(snapshot.get("number", 0)), "نامحدود" if bool(snapshot.get("creator", false)) else str(snapshot.get("balance", 0))])
+			account_lines.append("%s | کارت %s | حساب %d | %s سکه" % [linked_account_id, String(snapshot.get("card_number","")), int(snapshot.get("number", 0)), "نامحدود" if bool(snapshot.get("creator", false)) else str(snapshot.get("balance", 0))])
 			for row in _economy.get_statement(linked_account_id):
 				transaction_lines.append("%s | %s | %s | %s" % [linked_account_id, str(row.get("day", "?")), String(row.get("type", "")), String(row.get("details", ""))])
 	var deed_lines: Array[String] = []
@@ -201,8 +212,8 @@ func _show_details(citizen_id: String) -> void:
 	var accounts_text := "\n".join(account_lines) if not account_lines.is_empty() else "حساب ثبت نشده"
 	var transactions_text := "\n".join(transaction_lines) if not transaction_lines.is_empty() else "گردش حساب ثبت نشده"
 	var deeds_text := "\n".join(deed_lines) if not deed_lines.is_empty() else "سندی در دفتر مالکیت ثبت نشده"
-	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nنقش‌ها: %s\nسهام: %s\n\nحساب‌ها و موجودی‌ها:\n%s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nاسناد دفتر مالکیت:\n%s\n\nگردش حساب:\n%s" % [
+	_details.text = "شناسه: %s\nنام: %s\nنوع شهروند: %s\nشغل: %s\nوضعیت تأهل: %s\nنقش‌ها: %s\nسهام: %s\nشماره‌های تلفن: %s\n\nحساب‌ها و موجودی‌ها:\n%s\n\nخانه‌ها: %s\nنشانی خانه‌ها: %s\nخودروها: %s\n\nاسناد دفتر مالکیت:\n%s\n\nگردش حساب:\n%s" % [
 		citizen_id, String(p.get("name", "")), String(p.get("kind", "")), String(p.get("job", "")),
-		String(p.get("marital_status", "ثبت‌نشده")), str(p.get("roles", [])), str(p.get("shares", [])), accounts_text,
+		String(p.get("marital_status", "ثبت‌نشده")), str(p.get("roles", [])), str(p.get("shares", [])), str(p.get("phone_numbers", [])), accounts_text,
 		str(p.get("homes", [])), str(p.get("home_addresses", [])), str(p.get("cars", [])), deeds_text, transactions_text
 	]
