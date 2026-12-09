@@ -97,7 +97,7 @@ func propose_transfer(deed_id: String, from_id: String, to_id: String) -> String
 	if not _deeds.has(deed_id) or from_id == to_id or to_id.strip_edges().is_empty():
 		return ""
 	var deed: Dictionary = _deeds[deed_id]
-	if String(deed.get("owner", "")) != from_id or bool(deed.get("locked", false)):
+	if String(deed.get("owner", "")) != from_id or bool(deed.get("locked", false)) or bool(deed.get("void", false)):
 		return ""
 	for offer_id in _offers:
 		var old: Dictionary = _offers[offer_id]
