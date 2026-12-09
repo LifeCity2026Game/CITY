@@ -15,6 +15,8 @@ const FACTORIES := [
 
 var _economy: Node
 var _registry: Node
+var _ownership: Node
+var _share_deeds: Dictionary = {}
 var _factories: Dictionary = {}
 var _holdings: Dictionary = {}
 var _last_day := 1
@@ -29,13 +31,16 @@ var _status: Label
 func _ready() -> void:
 	_economy = get_parent().get_node_or_null("EconomySystem")
 	_registry = get_parent().get_node_or_null("CitizenRegistry")
+	_ownership = get_parent().get_node_or_null("OwnershipRegistry")
 	_load_state()
 	for factory in FACTORIES:
 		var id := String(factory.id)
 		if not _factories.has(id):
-			_factories[id] = {"stock":0,"production_enabled":false,"manager":"","owner":"","produced_total":0,"purchase_date":""}
+			_factories[id] = {"stock":0,"raw_materials":0,"production_enabled":false,"manager":"","owner":"","produced_total":0,"units_sold":0,"purchase_date":"","investment_price_current":int(factory.investment_price),"price_history":[{"day":1,"investment":int(factory.investment_price),"management":int(factory.management_price)}]}
 		if not _holdings.has(id):
 			_holdings[id] = {"investment":{},"management":{}}
+		if not _share_deeds.has(id):
+			_share_deeds[id] = {"investment":{},"management":{}}
 	_last_day = int(_economy.game_day) if _economy != null else 1
 	_build_ui()
 	_save_state()
@@ -54,12 +59,14 @@ func _load_state() -> void:
 		_factories = cfg.get_value("industry","factories",{})
 		_holdings = cfg.get_value("industry","holdings",{})
 		_last_day = int(cfg.get_value("industry","last_day",1))
+		_share_deeds = cfg.get_value("industry","share_deeds",{})
 
 func _save_state() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("industry","factories",_factories)
 	cfg.set_value("industry","holdings",_holdings)
 	cfg.set_value("industry","last_day",_last_day)
+	cfg.set_value("industry","share_deeds",_share_deeds)
 	cfg.save(SAVE_PATH)
 
 func _produce_for_day(day_number: int) -> void:
@@ -67,17 +74,99 @@ func _produce_for_day(day_number: int) -> void:
 		var id := String(factory.id)
 		var state: Dictionary = _factories[id]
 		if bool(state.get("production_enabled",false)):
-			state["stock"] = int(state.get("stock",0)) + 50
-			state["produced_total"] = int(state.get("produced_total",0)) + 50
+			var available_materials := int(state.get("raw_materials",0))
+			var output := mini(50, available_materials * 10)
+			if output > 0:
+				state["raw_materials"] = available_materials - int(ceil(float(output) / 10.0))
+				state["stock"] = int(state.get("stock",0)) + output
+				state["produced_total"] = int(state.get("produced_total",0)) + output
 			_factories[id] = state
+	_update_all_share_prices(day_number)
 	_save_state()
-	_refresh_status("تولید روز %d ثبت شد." % day_number)
+	_refresh_status("تولید روز %d ثبت شد؛ مواد اولیه و ظرفیت انبار محاسبه شدند." % day_number)
+
+func buy_raw_materials(factory_id: String, quantity: int, buyer_id: String, pin: String) -> bool:
+	if not _factories.has(factory_id) or quantity <= 0 or quantity > 5000 or _economy == null:
+		return false
+	var state: Dictionary = _factories[factory_id]
+	var manager_shares: Dictionary = _holdings[factory_id]["management"]
+	var permitted := _creator_authorized or String(state.get("owner","")) == buyer_id or String(state.get("manager","")) == buyer_id or int(manager_shares.get(buyer_id,0)) > int(TOTAL_SHARES / 2)
+	if not permitted:
+		return false
+	var unit_cost := 25
+	var factory := _find_factory(factory_id)
+	if factory_id == "automotive" or factory_id == "defense":
+		unit_cost = 80
+	elif factory_id == "construction":
+		unit_cost = 45
+	var total := unit_cost * quantity
+	if not _economy.purchase(buyer_id, total, pin, "خرید مواد اولیه کارخانه %s" % String(factory.name)):
+		return false
+	state["raw_materials"] = int(state.get("raw_materials",0)) + quantity
+	_factories[factory_id] = state
+	_save_state()
+	_refresh_status("%d واحد مواد اولیه برای %s تأمین شد." % [quantity, String(factory.name)])
+	return true
+
+func _factory_for_category(category: String) -> String:
+	match category:
+		"لوازم خانگی": return "appliances"
+		"لوازم دیجیتال": return "digital"
+		"پوشاک": return "clothing"
+		"مواد غذایی": return "food"
+		"مصالح ساختمانی": return "construction"
+	return ""
+
+func has_stock_for_shop_item(item_name: String, category: String) -> bool:
+	var factory_id := _factory_for_category(category)
+	if factory_id.is_empty():
+		return true
+	if not _factories.has(factory_id):
+		return false
+	return int(_factories[factory_id].get("stock",0)) > 0
+
+func consume_shop_stock(item_name: String, category: String, buyer_id: String, sale_price: int) -> bool:
+	var factory_id := _factory_for_category(category)
+	if factory_id.is_empty():
+		return true
+	if not has_stock_for_shop_item(item_name, category):
+		return false
+	var state: Dictionary = _factories[factory_id]
+	state["stock"] = int(state.get("stock",0)) - 1
+	state["units_sold"] = int(state.get("units_sold",0)) + 1
+	_factories[factory_id] = state
+	var owner_id := String(state.get("owner", ""))
+	if not owner_id.is_empty() and _economy != null and _economy.get_account_ids().has(owner_id):
+		_economy.central_bank_adjust_balance(owner_id, maxi(1, sale_price), "درآمد فروش محصول کارخانه %s به %s" % [factory_id, buyer_id])
+	_save_state()
+	return true
+
+func _update_all_share_prices(day_number: int) -> void:
+	for factory in FACTORIES:
+		var id := String(factory.id)
+		var state: Dictionary = _factories[id]
+		var base := int(factory.investment_price)
+		var produced := int(state.get("produced_total",0))
+		var sold := int(state.get("units_sold",0))
+		var stock := int(state.get("stock",0))
+		var demand_factor := 1.0 + clampf(float(sold - stock) / float(maxi(100, produced + 100)), -0.15, 0.25)
+		var performance_factor := 1.0 + clampf(float(sold) / float(maxi(200, produced + 200)), 0.0, 0.20)
+		var current := maxi(1, int(round(float(base) * demand_factor * performance_factor)))
+		state["investment_price_current"] = current
+		var history: Array = state.get("price_history", [])
+		history.append({"day":day_number,"investment":current,"management":current * 100})
+		if history.size() > 60:
+			history.pop_front()
+		state["price_history"] = history
+		_factories[id] = state
+
 
 func buy_shares(factory_id: String, share_type: String, quantity: int, buyer_id: String, pin: String) -> bool:
 	var factory := _find_factory(factory_id)
 	if factory.is_empty() or not ["investment","management"].has(share_type) or quantity <= 0:
 		return false
-	var price := int(factory.investment_price) if share_type == "investment" else int(factory.management_price)
+	var current_investment_price := int(_factories[factory_id].get("investment_price_current", factory.investment_price))
+	var price := current_investment_price if share_type == "investment" else current_investment_price * 100
 	var cost := price * quantity
 	var holdings: Dictionary = _holdings[factory_id]
 	var category: Dictionary = holdings[share_type]
@@ -95,6 +184,15 @@ func buy_shares(factory_id: String, share_type: String, quantity: int, buyer_id:
 	category[buyer_id] = owned + quantity
 	holdings[share_type] = category
 	_holdings[factory_id] = holdings
+	if _ownership != null:
+		var deed_id: String = _ownership.register_deed("share", buyer_id, {"company":String(factory.name),"factory_id":factory_id,"share_type":share_type,"quantity":quantity,"purchase_day":int(_economy.game_day)})
+		if not deed_id.is_empty():
+			var by_type: Dictionary = _share_deeds[factory_id]
+			var holder_deeds: Array = by_type[share_type].get(buyer_id, [])
+			holder_deeds.append({"id":deed_id,"quantity":quantity})
+			by_type[share_type][buyer_id] = holder_deeds
+			_share_deeds[factory_id] = by_type
+		_sync_share_profile(buyer_id)
 	_save_state()
 	_refresh_status("خرید %d سهم %s از کارخانه %s ثبت شد." % [quantity,share_type,String(factory.name)])
 	return true
@@ -119,9 +217,55 @@ func sell_shares(factory_id: String, share_type: String, quantity: int, seller_i
 		category[seller_id] = remaining
 	holdings[share_type] = category
 	_holdings[factory_id] = holdings
+	_consume_share_deeds(factory_id, share_type, seller_id, quantity)
+	_sync_share_profile(seller_id)
 	_save_state()
 	_refresh_status("فروش %d سهم %s از %s به مبلغ %d سکه ثبت شد." % [quantity,share_type,String(factory.name),proceeds])
 	return true
+
+func _consume_share_deeds(factory_id: String, share_type: String, citizen_id: String, quantity: int) -> void:
+	if _ownership == null or not _share_deeds.has(factory_id):
+		return
+	var by_type: Dictionary = _share_deeds[factory_id]
+	var deeds: Array = by_type[share_type].get(citizen_id, [])
+	var remaining := quantity
+	var kept: Array = []
+	for entry in deeds:
+		var deed_entry: Dictionary = entry
+		var deed_id := String(deed_entry.get("id",""))
+		var deed_quantity := int(deed_entry.get("quantity",0))
+		if remaining <= 0:
+			kept.append(deed_entry)
+			continue
+		var consumed := mini(remaining, deed_quantity)
+		remaining -= consumed
+		var left := deed_quantity - consumed
+		if left > 0:
+			var deed: Dictionary = _ownership.get_deed(deed_id)
+			var description: Dictionary = deed.get("description", {})
+			description["quantity"] = left
+			_ownership.update_deed_description(deed_id, citizen_id, description, "کاهش تعداد سهم پس از فروش")
+			kept.append({"id":deed_id,"quantity":left})
+		else:
+			_ownership.void_deed(deed_id, citizen_id, "فروش کامل سهم")
+	if kept.is_empty():
+		by_type[share_type].erase(citizen_id)
+	else:
+		by_type[share_type][citizen_id] = kept
+	_share_deeds[factory_id] = by_type
+
+func _sync_share_profile(citizen_id: String) -> void:
+	if _registry == null:
+		return
+	var summary: Array = []
+	for factory_id in _holdings:
+		var factory := _find_factory(String(factory_id))
+		var holdings: Dictionary = _holdings[factory_id]
+		for share_type in ["investment","management"]:
+			var count := int(holdings[share_type].get(citizen_id,0))
+			if count > 0:
+				summary.append({"company":String(factory.get("name","")),"type":share_type,"quantity":count})
+	_registry.update_citizen_field(citizen_id, "shares", summary)
 
 func buy_factory(factory_id: String, buyer_id: String, pin: String) -> bool:
 	var factory := _find_factory(factory_id)
@@ -174,6 +318,9 @@ func get_factory_report(factory_id: String) -> Dictionary:
 		"name":factory.name,
 		"product":factory.product,
 		"stock":int(state.get("stock",0)),
+		"raw_materials":int(state.get("raw_materials",0)),
+		"units_sold":int(state.get("units_sold",0)),
+		"price_history":state.get("price_history",[]).duplicate(true),
 		"production_enabled":bool(state.get("production_enabled",false)),
 		"produced_total":int(state.get("produced_total",0)),
 		"manager":String(state.get("manager","")),
@@ -181,8 +328,8 @@ func get_factory_report(factory_id: String) -> Dictionary:
 		"purchase_date":String(state.get("purchase_date","")),
 		"investment_shares":holdings.get("investment",{}).duplicate(true),
 		"management_shares":holdings.get("management",{}).duplicate(true),
-		"investment_price":int(factory.investment_price),
-		"management_price":int(factory.management_price),
+		"investment_price":int(state.get("investment_price_current",factory.investment_price)),
+		"management_price":int(state.get("investment_price_current",factory.investment_price)) * 100,
 		"management_total_percent":_management_percent(factory_id),
 		"management_remaining_percent":100.0 - _management_percent(factory_id),
 		"purchase_price":int(factory.get("purchase_price",0)),
@@ -272,6 +419,7 @@ func _build_ui() -> void:
 	_add_button(row_b,"توقف تولید",func(): _set_selected_production(false))
 	var row_buy := HBoxContainer.new()
 	root.add_child(row_buy)
+	_add_button(row_buy,"خرید مواد اولیه",_buy_selected_materials)
 	_add_button(row_buy,"خرید مالکیت کارخانه",_buy_selected_factory)
 	var row_c := HBoxContainer.new()
 	root.add_child(row_c)
@@ -314,6 +462,11 @@ func _set_selected_production(enabled: bool) -> void:
 	if not set_production(_selected_factory_id(),enabled,"PLAYER-001"):
 		_refresh_status("دسترسی تولید رد شد؛ فقط مدیر کارخانه، دارنده سهم مدیریتی یا سازنده مجاز است.")
 
+func _buy_selected_materials() -> void:
+	var quantity := int(_share_quantity.text) if _share_quantity.text.is_valid_int() else 0
+	if not buy_raw_materials(_selected_factory_id(), quantity, "PLAYER-001", _pin.text):
+		_refresh_status("تأمین مواد اولیه ناموفق بود؛ مالکیت/مدیریت کارخانه، تعداد یا رمز را بررسی کن.")
+
 func _buy_selected_factory() -> void:
 	if not buy_factory(_selected_factory_id(),"PLAYER-001",_pin.text):
 		_refresh_status("خرید کارخانه ناموفق بود؛ ممکن است قبلاً مالک داشته باشد یا موجودی کافی نباشد.")
@@ -329,7 +482,7 @@ func _show_selected_report() -> void:
 	var investment: Dictionary = report.investment_shares
 	var management: Dictionary = report.management_shares
 	_refresh_status("%s\nمحصول: %s\nموجودی انبار: %d\nتولید تجمعی: %d\nوضعیت تولید: %s\nمدیر: %s\nسهم سرمایه‌گذاری: %d سکه | سهم مدیریتی: %d سکه (۱۰۰ برابر)\nسهام مدیریتی فروخته‌شده: %.1f%% | باقی‌مانده: %.1f%%\nقیمت خرید کارخانه: %d | سود هدف روزانه: %d\nسهام سرمایه‌گذاری: %s\nسهام مدیریتی: %s" % [
-		String(report.name),String(report.product),int(report.stock),int(report.produced_total),
+		String(report.name),String(report.product),int(report.stock),int(report.raw_materials),int(report.units_sold),int(report.produced_total),
 		"فعال" if bool(report.production_enabled) else "متوقف",String(report.manager),
 		int(report.investment_price),int(report.management_price),float(report.management_total_percent),float(report.management_remaining_percent),
 		int(report.purchase_price),int(report.target_daily_profit),str(investment),str(management)
