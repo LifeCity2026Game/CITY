@@ -402,6 +402,18 @@ func _build_interior_building(building: Node3D, width: float, height: float, dep
 	canopy.material_override = frame
 	canopy.position = Vector3(0, -height * 0.5 + 2.85, depth * 0.5 + 0.35)
 	building.add_child(canopy)
+	if building.name == "ستاد ارتش":
+		var branch_names := ["فرماندهی کل","نیروی زمینی","نیروی هوایی","نیروی دریایی","نیروی فضایی","گارد ملی","گارد ساحلی","تفنگداران دریایی"]
+		for branch_index in range(branch_names.size()):
+			var branch_label := Label3D.new()
+			branch_label.name = "ArmyBranch_%d" % branch_index
+			branch_label.text = branch_names[branch_index]
+			branch_label.font_size = 24
+			branch_label.modulate = Color(0.95, 0.9, 0.62)
+			branch_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			var branch_floor := mini(branch_index, floors - 1)
+			branch_label.position = Vector3(0, -height * 0.5 + 0.28 + float(branch_floor) * (height / float(floors)) + 2.4, -depth * 0.12)
+			building.add_child(branch_label)
 	# Transparent front facade: rooms and furniture remain visible from outside.
 	var front := MeshInstance3D.new()
 	front.name = "TransparentFrontFacade"
