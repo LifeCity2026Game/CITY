@@ -16,6 +16,7 @@ var game_day := 1
 var state_treasury := 0
 var prison_records: Array = []
 var online_orders: Array = []
+var loan_records: Array = []
 var _day_seconds := 0.0
 var _accounts: Dictionary = {}
 var _checks: Dictionary = {}
@@ -85,6 +86,7 @@ func _save_state() -> void:
 	config.set_value("economy", "state_treasury", state_treasury)
 	config.set_value("economy", "prison_records", prison_records)
 	config.set_value("economy", "online_orders", online_orders)
+	config.set_value("economy", "loan_records", loan_records)
 	config.set_value("economy", "accounts", _accounts)
 	config.set_value("economy", "checks", _checks)
 	config.set_value("economy", "ledger", _ledger)
@@ -99,6 +101,7 @@ func _load_state() -> void:
 	state_treasury = int(config.get_value("economy", "state_treasury", 0))
 	prison_records = config.get_value("economy", "prison_records", [])
 	online_orders = config.get_value("economy", "online_orders", [])
+	loan_records = config.get_value("economy", "loan_records", [])
 	_accounts = config.get_value("economy", "accounts", {})
 	_checks = config.get_value("economy", "checks", {})
 	_ledger = config.get_value("economy", "ledger", [])
@@ -253,6 +256,9 @@ func purchase(account_id: String, amount: int, pin: String, item_name: String) -
 	return true
 
 func issue_check(account_id: String, amount: int, pin: String, due_days: int, item_name: String = "") -> String:
+	for existing_check in _checks.values():
+		if String(existing_check.get("issuer","")) == account_id and String(existing_check.get("status","")) == "برگشتی":
+			return ""
 	if amount <= 0 or due_days < 1 or due_days > 10 or not _verify_pin(account_id, pin):
 		return ""
 	if int(_accounts[account_id].number) != 1:
@@ -454,6 +460,72 @@ func advance_game_day() -> void:
 			_record("تحویل سفارش", String(order.account), 0, "%s | %s" % [String(order.id), String(order.item)])
 	_save_state()
 
+func _has_bank_access(actor_id: String) -> bool:
+	if actor_id == "PLAYER-001" and _is_creator:
+		return true
+	var services := get_parent().get_node_or_null("CityServices")
+	return services != null and services.has_role(actor_id, "مدیر بانک")
+
+func request_loan(account_id: String, amount: int, pin: String, duration_days: int = 7) -> String:
+	if not _accounts.has(account_id) or not _verify_pin(account_id, pin) or amount < 1000 or amount > 100000 or duration_days < 1 or duration_days > 30:
+		return ""
+	for loan in loan_records:
+		if String(loan.get("account","")) == account_id and String(loan.get("status","")) in ["در انتظار بررسی","فعال"]:
+			return ""
+	var loan_id := "LOAN-%06d" % (randi() % 1000000)
+	while _find_loan(loan_id) >= 0:
+		loan_id = "LOAN-%06d" % (randi() % 1000000)
+	loan_records.append({"id":loan_id,"account":account_id,"principal":amount,"interest":int(ceil(float(amount)*0.10)),"due_day":game_day+duration_days,"status":"در انتظار بررسی","requested_day":game_day})
+	_record("درخواست وام", account_id, amount, "%s | مدت %d روز بازی" % [loan_id,duration_days])
+	_save_state()
+	return loan_id
+
+func _find_loan(loan_id: String) -> int:
+	for i in range(loan_records.size()):
+		if String(loan_records[i].get("id","")) == loan_id:
+			return i
+	return -1
+
+func approve_loan(loan_id: String, actor_id: String) -> bool:
+	var index := _find_loan(loan_id)
+	if index < 0 or not _has_bank_access(actor_id):
+		return false
+	var loan: Dictionary = loan_records[index]
+	if String(loan.get("status","")) != "در انتظار بررسی":
+		return false
+	var account_id := String(loan.get("account",""))
+	if not _accounts.has(account_id):
+		return false
+	var account: Dictionary = _accounts[account_id]
+	if not bool(account.get("creator",false)):
+		account["balance"] = int(account.get("balance",0)) + int(loan.get("principal",0))
+		_accounts[account_id] = account
+	loan["status"] = "فعال"
+	loan["approved_by"] = actor_id
+	loan["approved_day"] = game_day
+	loan_records[index] = loan
+	_record("پرداخت وام", account_id, int(loan.get("principal",0)), "%s | سررسید روز %d" % [loan_id,int(loan.get("due_day",0))])
+	balance_changed.emit(account_id,int(account.get("balance",0)))
+	_save_state()
+	return true
+
+func get_loan_records() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for loan in loan_records:
+		result.append(loan.duplicate(true))
+	return result
+
+func record_business_revenue(account_id: String, amount: int, details: String) -> bool:
+	if not _accounts.has(account_id) or amount <= 0 or details.strip_edges().is_empty():
+		return false
+	var account: Dictionary = _accounts[account_id]
+	if not bool(account.get("creator",false)):
+		account["balance"] = int(account.get("balance",0)) + amount
+		_accounts[account_id] = account
+	_record("درآمد کسب‌وکار", account_id, amount, details)
+	balance_changed.emit(account_id,int(account.get("balance",0)))
+	return true
+
 func get_account_ids_for_owner(owner_id: String) -> Array[String]:
 	var ids: Array[String] = []
 	for account_id in _accounts:
@@ -589,6 +661,8 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["صدور چک", _ui_issue_check], ["پرداخت با چک", _ui_use_check]])
 	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
+	_add_action_row(column, [["درخواست وام", _ui_request_loan], ["تأیید وام (بانک)", _ui_approve_loan]])
+	_add_action_row(column, [["سوابق وام‌ها", _show_loans], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	_add_action_row(column, [["وثیقه با سند ملکی", _ui_post_bail], ["آزادی زودهنگام", _ui_release_prisoner]])
 	_add_action_row(column, [["تمدید حکم", _ui_extend_sentence], ["بخشودگی حکم (سازنده)", _ui_pardon_prisoner]])
 	open_button.pressed.connect(func():
@@ -658,6 +732,20 @@ func _show_prison() -> void:
 	var lines := ["سوابق چک برگشتی و احکام:"]
 	for record in prison_records:
 		lines.append("%s | %d سکه | %d روز بازی | %s" % [record.issuer, int(record.amount), int(record.sentence_days), record.status])
+	_set_status("\n".join(lines))
+
+func _ui_request_loan() -> void:
+	var loan_id := request_loan(_active_account, _input_amount(), _pin_input.text, 7)
+	_set_status("درخواست وام ثبت شد: %s | بررسی توسط بانک لازم است." % loan_id if not loan_id.is_empty() else "درخواست وام ناموفق؛ مبلغ ۱۰۰۰ تا ۱۰۰هزار، رمز معتبر و نداشتن وام فعال لازم است.")
+
+func _ui_approve_loan() -> void:
+	var loan_id := _target_input.text.strip_edges()
+	_set_status("وام تأیید و پرداخت شد." if approve_loan(loan_id, "PLAYER-001") else "تأیید وام ناموفق؛ درخواست یا مجوز بانک معتبر نیست.")
+
+func _show_loans() -> void:
+	var lines := ["سوابق وام‌ها:"]
+	for loan in loan_records:
+		lines.append("%s | %s | اصل %d | سود %d | سررسید روز %d | %s" % [String(loan.get("id","")),String(loan.get("account","")),int(loan.get("principal",0)),int(loan.get("interest",0)),int(loan.get("due_day",0)),String(loan.get("status",""))])
 	_set_status("\n".join(lines))
 
 func _ui_post_bail() -> void:
