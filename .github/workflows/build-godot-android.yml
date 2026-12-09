@@ -1,5 +1,9 @@
 name: Build LIFE CITY Godot Android APK
 
+concurrency:
+  group: lifecity-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: ["main", "godot-migration", "feature/opencity-kenney-base"]
