@@ -45,6 +45,7 @@ func _ready() -> void:
 			_share_deeds[id] = {"investment":{},"management":{}}
 		var state: Dictionary = _factories[id]
 		state["warehouse_capacity"] = int(state.get("warehouse_capacity",1000))
+		state["employees"] = state.get("employees",[])
 		state["raw_materials"] = int(state.get("raw_materials",0))
 		state["units_sold"] = int(state.get("units_sold",0))
 		state["investment_price_current"] = int(state.get("investment_price_current",factory.investment_price))
@@ -86,6 +87,14 @@ func _on_deed_transfer_completed(_transfer_id: String, deed_id: String, from_id:
 		return
 	var description: Dictionary = deed.get("description",{})
 	var factory_id := String(description.get("factory_id",""))
+	if String(description.get("asset_type","")) == "factory" and _factories.has(factory_id):
+		var factory_state: Dictionary = _factories[factory_id]
+		if String(factory_state.get("owner","")) == from_id:
+			factory_state["owner"] = to_id
+			_factories[factory_id] = factory_state
+			_save_state()
+			_refresh_status("مالکیت کارخانه %s به %s منتقل شد." % [factory_id,to_id])
+		return
 	var share_type := String(description.get("share_type",""))
 	var quantity := int(description.get("quantity",0))
 	if not _holdings.has(factory_id) or not ["investment","management"].has(share_type) or quantity <= 0:
@@ -343,6 +352,42 @@ func _sync_share_profile(citizen_id: String) -> void:
 				summary.append({"company":String(factory.get("name","")),"type":share_type,"quantity":count})
 	_registry.update_citizen_field(citizen_id, "shares", summary)
 
+func assign_factory_employee(factory_id: String, citizen_id: String, actor_id: String) -> bool:
+	if not _factories.has(factory_id) or _registry == null:
+		return false
+	var state: Dictionary = _factories[factory_id]
+	var manager_shares: Dictionary = _holdings[factory_id]["management"]
+	var permitted := _creator_authorized or String(state.get("owner","")) == actor_id or String(state.get("manager","")) == actor_id or int(manager_shares.get(actor_id,0)) > int(TOTAL_SHARES / 2)
+	if not permitted:
+		return false
+	var profile: Dictionary = _registry.get_profile(citizen_id)
+	if profile.is_empty() or String(profile.get("job","")) not in ["کارگر کارخانه","مدیر کارخانه"]:
+		return false
+	var employees: Array = state.get("employees",[])
+	if not employees.has(citizen_id):
+		employees.append(citizen_id)
+	state["employees"] = employees
+	_factories[factory_id] = state
+	_save_state()
+	_refresh_status("شهروند %s به کارکنان کارخانه افزوده شد." % citizen_id)
+	return true
+
+func remove_factory_employee(factory_id: String, citizen_id: String, actor_id: String) -> bool:
+	if not _factories.has(factory_id):
+		return false
+	var state: Dictionary = _factories[factory_id]
+	var permitted := _creator_authorized or String(state.get("owner","")) == actor_id or String(state.get("manager","")) == actor_id
+	if not permitted:
+		return false
+	var employees: Array = state.get("employees",[])
+	if not employees.has(citizen_id):
+		return false
+	employees.erase(citizen_id)
+	state["employees"] = employees
+	_factories[factory_id] = state
+	_save_state()
+	return true
+
 func buy_factory(factory_id: String, buyer_id: String, pin: String) -> bool:
 	var factory := _find_factory(factory_id)
 	if factory.is_empty() or not _factories.has(factory_id) or buyer_id.is_empty():
@@ -355,6 +400,8 @@ func buy_factory(factory_id: String, buyer_id: String, pin: String) -> bool:
 		return false
 	state["owner"] = buyer_id
 	state["purchase_date"] = Time.get_datetime_string_from_system()
+	if _ownership != null:
+		state["ownership_deed_id"] = _ownership.register_deed("share", buyer_id, {"asset_type":"factory","factory_id":factory_id,"company":String(factory.name),"purchase_day":int(_economy.game_day)})
 	_factories[factory_id] = state
 	_save_state()
 	_refresh_status("مالکیت %s با قیمت %d سکه به %s واگذار شد." % [String(factory.name),price,buyer_id])
@@ -395,6 +442,8 @@ func get_factory_report(factory_id: String) -> Dictionary:
 		"product":factory.product,
 		"stock":int(state.get("stock",0)),
 		"raw_materials":int(state.get("raw_materials",0)),
+		"employees":state.get("employees",[]).duplicate(true),
+		"ownership_deed_id":String(state.get("ownership_deed_id","")),
 		"warehouse_capacity":int(state.get("warehouse_capacity",1000)),
 		"units_sold":int(state.get("units_sold",0)),
 		"price_history":state.get("price_history",[]).duplicate(true),
@@ -501,6 +550,7 @@ func _build_ui() -> void:
 	var row_c := HBoxContainer.new()
 	root.add_child(row_c)
 	_add_button(row_c,"تعیین مدیر کارخانه",_assign_selected_manager)
+	_add_button(row_c,"استخدام کارمند",_assign_selected_employee)
 	_add_button(row_c,"گزارش کارخانه",_show_selected_report)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -548,6 +598,10 @@ func _buy_selected_factory() -> void:
 	if not buy_factory(_selected_factory_id(),"PLAYER-001",_pin.text):
 		_refresh_status("خرید کارخانه ناموفق بود؛ ممکن است قبلاً مالک داشته باشد یا موجودی کافی نباشد.")
 
+func _assign_selected_employee() -> void:
+	if not assign_factory_employee(_selected_factory_id(),_manager_id.text.strip_edges(),"PLAYER-001"):
+		_refresh_status("استخدام ناموفق؛ شهروند باید در وزارت اطلاعات ثبت شده و شغل کارخانه داشته باشد.")
+
 func _assign_selected_manager() -> void:
 	if not assign_factory_manager(_selected_factory_id(),_manager_id.text.strip_edges()):
 		_refresh_status("تعیین مدیر فقط با مجوز سازنده انجام می‌شود.")
@@ -558,9 +612,9 @@ func _show_selected_report() -> void:
 		return
 	var investment: Dictionary = report.investment_shares
 	var management: Dictionary = report.management_shares
-	_refresh_status("%s\nمحصول: %s\nموجودی انبار: %d | مواد اولیه: %d | فروش: %d\nتولید تجمعی: %d\nوضعیت تولید: %s\nمدیر: %s\nسهم سرمایه‌گذاری: %d سکه | سهم مدیریتی: %d سکه (۱۰۰ برابر)\nسهام مدیریتی فروخته‌شده: %.1f%% | باقی‌مانده: %.1f%%\nقیمت خرید کارخانه: %d | سود هدف روزانه: %d\nسهام سرمایه‌گذاری: %s\nسهام مدیریتی: %s" % [
+	_refresh_status("%s\nمحصول: %s\nموجودی انبار: %d | مواد اولیه: %d | فروش: %d\nتولید تجمعی: %d\nوضعیت تولید: %s\nمدیر: %s\nکارکنان: %s\nسهم سرمایه‌گذاری: %d سکه | سهم مدیریتی: %d سکه (۱۰۰ برابر)\nسهام مدیریتی فروخته‌شده: %.1f%% | باقی‌مانده: %.1f%%\nقیمت خرید کارخانه: %d | سود هدف روزانه: %d\nسهام سرمایه‌گذاری: %s\nسهام مدیریتی: %s" % [
 		String(report.name),String(report.product),int(report.stock),int(report.raw_materials),int(report.units_sold),int(report.produced_total),
-		"فعال" if bool(report.production_enabled) else "متوقف",String(report.manager),
+		"فعال" if bool(report.production_enabled) else "متوقف",String(report.manager),str(report.employees),
 		int(report.investment_price),int(report.management_price),float(report.management_total_percent),float(report.management_remaining_percent),
 		int(report.purchase_price),int(report.target_daily_profit),str(investment),str(management)
 	])
