@@ -56,6 +56,7 @@ func _create_initial_account() -> void:
 	_accounts["PLAYER-001"] = {
 		"owner": _account_owner,
 		"number": 1,
+		"card_number": _new_card_number(),
 		"balance": 9999999999,
 		"pin_salt": salt,
 		"pin_hash": _hash_pin("1234", salt),
@@ -66,6 +67,19 @@ func _create_initial_account() -> void:
 	_active_account = "PLAYER-001"
 	_save_state()
 	_record("افتتاح حساب", _active_account, STARTING_BALANCE, "موجودی آغازین حساب آزمایشی")
+
+func _new_card_number() -> String:
+	var candidate := ""
+	for attempt in range(20):
+		candidate = "%04d-%04d-%04d-%04d" % [randi_range(1000,9999),randi_range(1000,9999),randi_range(1000,9999),randi_range(1000,9999)]
+		var duplicate := false
+		for account in _accounts.values():
+			if String(account.get("card_number","")) == candidate:
+				duplicate = true
+				break
+		if not duplicate:
+			return candidate
+	return "9999-%04d-%04d-%04d" % [randi_range(1000,9999),randi_range(1000,9999),randi_range(1000,9999)]
 
 func _hash_pin(pin: String, salt: String) -> String:
 	var context := HashingContext.new()
@@ -129,6 +143,7 @@ func register_npc_account(npc_name: String, npc_index: int) -> String:
 	_accounts[account_id] = {
 		"owner": npc_name,
 		"number": 1,
+		"card_number": _new_card_number(),
 		"balance": STARTING_BALANCE,
 		"pin_salt": salt,
 		"pin_hash": _hash_pin(generated_pin, salt),
@@ -179,6 +194,10 @@ func open_account(owner: String, pin: String) -> String:
 			owner_count += 1
 	if owner_count >= MAX_ACCOUNTS:
 		return ""
+	if owner == _account_owner:
+		var services := get_parent().get_node_or_null("CityServices")
+		if services != null and services.get_sim_count(owner) <= owner_count:
+			return ""
 	var number := owner_count + 1
 	var account_id := "ACC-%04d-%02d" % [int(Time.get_unix_time_from_system()) % 10000, number]
 	while _accounts.has(account_id):
@@ -187,6 +206,7 @@ func open_account(owner: String, pin: String) -> String:
 	_accounts[account_id] = {
 		"owner": owner,
 		"number": number,
+		"card_number": _new_card_number(),
 		"balance": 0,
 		"pin_salt": salt,
 		"pin_hash": _hash_pin(pin, salt),
@@ -428,6 +448,12 @@ func advance_game_day() -> void:
 			record["status"] = "آزاد"
 			_record("پایان محکومیت", String(record.get("issuer", "")), 0, "پایان مدت حکم")
 		prison_records[i] = record
+	for loan_index in range(loan_records.size()):
+		var loan: Dictionary = loan_records[loan_index]
+		if String(loan.get("status","")) == "فعال" and int(loan.get("due_day",0)) <= game_day:
+			loan["status"] = "سررسیدگذشته"
+			loan_records[loan_index] = loan
+			_record("سررسید وام", String(loan.get("account","")), int(loan.get("principal",0)) + int(loan.get("interest",0)), String(loan.get("id","")))
 	for check_id in _checks:
 		var check: Dictionary = _checks[check_id]
 		if String(check.status) != "در انتظار" or int(check.due_day) > game_day:
@@ -509,6 +535,28 @@ func approve_loan(loan_id: String, actor_id: String) -> bool:
 	_save_state()
 	return true
 
+func repay_loan(loan_id: String, account_id: String, pin: String) -> bool:
+	var index := _find_loan(loan_id)
+	if index < 0 or not _verify_pin(account_id, pin):
+		return false
+	var loan: Dictionary = loan_records[index]
+	if String(loan.get("account","")) != account_id or String(loan.get("status","")) not in ["فعال","سررسیدگذشته"]:
+		return false
+	var total := int(loan.get("principal",0)) + int(loan.get("interest",0))
+	var account: Dictionary = _accounts[account_id]
+	if not bool(account.get("creator",false)) and int(account.get("balance",0)) < total:
+		return false
+	if not bool(account.get("creator",false)):
+		account["balance"] = int(account.get("balance",0)) - total
+		_accounts[account_id] = account
+	loan["status"] = "تسویه‌شده"
+	loan["paid_day"] = game_day
+	loan_records[index] = loan
+	_record("تسویه وام", account_id, total, loan_id)
+	balance_changed.emit(account_id,int(account.get("balance",0)))
+	_save_state()
+	return true
+
 func get_loan_records() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for loan in loan_records:
@@ -543,6 +591,7 @@ func get_account_snapshot(account_id: String) -> Dictionary:
 		"id": account_id,
 		"owner": String(account.get("owner", "")),
 		"number": int(account.get("number", 0)),
+		"card_number": String(account.get("card_number", "")),
 		"balance": int(account.get("balance", 0)),
 		"creator": bool(account.get("creator", false)),
 		"active": bool(account.get("active", true))
@@ -662,7 +711,7 @@ func _build_economy_ui() -> void:
 	_add_action_row(column, [["وضعیت چک‌ها", _show_checks], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
 	_add_action_row(column, [["سفارش اینترنتی", _ui_online_order], ["سوابق زندان", _show_prison]])
 	_add_action_row(column, [["درخواست وام", _ui_request_loan], ["تأیید وام (بانک)", _ui_approve_loan]])
-	_add_action_row(column, [["سوابق وام‌ها", _show_loans], ["روز بازی بعدی (آزمایشی)", advance_game_day]])
+	_add_action_row(column, [["سوابق وام‌ها", _show_loans], ["تسویه وام", _ui_repay_loan]])
 	_add_action_row(column, [["وثیقه با سند ملکی", _ui_post_bail], ["آزادی زودهنگام", _ui_release_prisoner]])
 	_add_action_row(column, [["تمدید حکم", _ui_extend_sentence], ["بخشودگی حکم (سازنده)", _ui_pardon_prisoner]])
 	open_button.pressed.connect(func():
@@ -733,6 +782,10 @@ func _show_prison() -> void:
 	for record in prison_records:
 		lines.append("%s | %d سکه | %d روز بازی | %s" % [record.issuer, int(record.amount), int(record.sentence_days), record.status])
 	_set_status("\n".join(lines))
+
+func _ui_repay_loan() -> void:
+	var loan_id := _target_input.text.strip_edges()
+	_set_status("وام تسویه شد." if repay_loan(loan_id, _active_account, _pin_input.text) else "تسویه ناموفق؛ کد وام، حساب، رمز یا موجودی را بررسی کن.")
 
 func _ui_request_loan() -> void:
 	var loan_id := request_loan(_active_account, _input_amount(), _pin_input.text, 7)
@@ -805,7 +858,8 @@ func _ui_use_check() -> void:
 func _refresh_balance() -> void:
 	if _accounts.has(_active_account):
 		var balance_text := "نامحدود" if bool(_accounts[_active_account].get("creator",false)) else _format_number(get_balance(_active_account))
-		_set_status("حساب: %s | موجودی: %s سکه | روز بازی: %d" % [_active_account, balance_text, game_day])
+		var card_number := String(_accounts[_active_account].get("card_number","ثبت‌نشده"))
+		_set_status("حساب: %s | کارت: %s | موجودی: %s سکه | روز بازی: %d" % [_active_account, card_number, balance_text, game_day])
 
 func _show_statement() -> void:
 	var rows := get_statement(_active_account)
