@@ -16,6 +16,7 @@ const OPENCITY_TRAFFIC_SCRIPT = preload("res://scripts/opencity_traffic.gd")
 const BUILDING_INTERACTION_SCRIPT = preload("res://scripts/building_interaction.gd")
 const INDUSTRY_SYSTEM_SCRIPT = preload("res://scripts/industry_system.gd")
 const MULTIPLAYER_ROOM_SCRIPT = preload("res://scripts/multiplayer_room.gd")
+const CREATOR_PANEL_SCRIPT = preload("res://scripts/creator_panel.gd")
 var player: CharacterBody3D
 var vehicles: Array[Node3D] = []
 var current_vehicle: Node3D = null
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_build_army_command()
 	_build_city_command_map()
 	_build_multiplayer_room()
+	_build_creator_panel()
 
 
 func _build_opencity_world() -> void:
@@ -157,6 +159,12 @@ func _build_industry_system() -> void:
 	industry.set_script(INDUSTRY_SYSTEM_SCRIPT)
 	add_child(industry)
 	industry.set_creator_authorized(true)
+
+func _build_creator_panel() -> void:
+	var creator_panel := Node.new()
+	creator_panel.name = "CreatorPanel"
+	creator_panel.set_script(CREATOR_PANEL_SCRIPT)
+	add_child(creator_panel)
 
 func _build_multiplayer_room() -> void:
 	var room := Node.new()
