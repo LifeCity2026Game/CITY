@@ -253,6 +253,11 @@ func set_driver_mode(enabled: bool) -> void:
 	if is_instance_valid(_service_toggle_button):
 		_service_toggle_button.visible = enabled
 	_vehicle_speed = 0.0
+	if not enabled:
+		_throttle = false
+		_brake = false
+		_parking_brake = false
+		_steer = 0.0
 
 func set_throttle(value: bool) -> void:
 	_throttle = value
@@ -335,8 +340,8 @@ func _create_touch_panel() -> void:
 	var service_toggle := Button.new()
 	_service_toggle_button = service_toggle
 	service_toggle.text = "خدمات خودرو"
-	service_toggle.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	service_toggle.position = Vector2(-158, 18)
+	service_toggle.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	service_toggle.position = Vector2(18, 18)
 	service_toggle.size = Vector2(144, 46)
 	service_toggle.visible = false
 	service_toggle.pressed.connect(func():
