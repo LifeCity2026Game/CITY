@@ -207,7 +207,6 @@ func _process(delta: float) -> void:
 		rotate_y(-_steer * delta * 0.75 * clampf(absf(_vehicle_speed) / 5.0, 0.25, 1.0) * signf(_vehicle_speed))
 		translate_object_local(Vector3(0.0, 0.0, -_vehicle_speed * delta))
 	var target_temperature := AMBIENT_CABIN_TEMPERATURE
-	var target_temperature := AMBIENT_CABIN_TEMPERATURE
 	if engine_running and climate_mode in ["cool", "heat"] and fan_level > 0:
 		target_temperature = temperature_c
 	elif engine_running and climate_mode == "vent":
