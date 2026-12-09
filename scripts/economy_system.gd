@@ -593,6 +593,9 @@ func record_business_revenue(account_id: String, amount: int, details: String) -
 	balance_changed.emit(account_id,int(account.get("balance",0)))
 	return true
 
+func is_creator_account() -> bool:
+	return _is_creator
+
 func get_active_account_id() -> String:
 	return _active_account
 
