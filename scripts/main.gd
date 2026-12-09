@@ -66,7 +66,8 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(vehicle_camera_button):
 		vehicle_camera_button.visible = is_instance_valid(current_vehicle)
 	if is_instance_valid(phone_hud_button):
-		phone_hud_button.visible = not is_instance_valid(current_vehicle)
+		# The visible phone launcher belongs to UIHub; suppress this legacy duplicate.
+		phone_hud_button.visible = false
 
 func _ready() -> void:
 	if OS.has_feature("mobile"):
