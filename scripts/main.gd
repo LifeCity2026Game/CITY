@@ -659,6 +659,20 @@ func _setup_vehicle_interactions(car: Node3D, data: Dictionary, show_controls: b
 		"left": car.get_node_or_null("LeftWindowGroup"),
 		"right": car.get_node_or_null("RightWindowGroup")
 	}
+	var imported_root := car.get_node_or_null("ImportedVehicleAsset")
+	if imported_root != null:
+		var imported_left_door := _find_vehicle_part(imported_root, ["door_l", "doorleft"])
+		var imported_right_door := _find_vehicle_part(imported_root, ["door_r", "doorright"])
+		if imported_left_door != null:
+			doors["frontL"] = imported_left_door
+		if imported_right_door != null:
+			doors["frontR"] = imported_right_door
+		var imported_left_window := _find_vehicle_part(imported_root, ["window_l", "leftwindow"])
+		var imported_right_window := _find_vehicle_part(imported_root, ["window_r", "rightwindow"])
+		if imported_left_window != null:
+			windows["left"] = imported_left_window
+		if imported_right_window != null:
+			windows["right"] = imported_right_window
 
 	var hood := Node3D.new()
 	hood.name = "HoodPivot"
