@@ -21,6 +21,16 @@ signal headlights_state_changed(is_on: bool)
 @export var wheel_nodes: Array[Node3D] = []
 @export var show_touch_panel: bool = false
 @export_enum("manual", "automatic") var transmission_mode: String = "manual"
+@export_range(60.0, 400.0, 1.0) var max_speed_kmh: float = 180.0
+@export_range(2.0, 12.0, 0.1) var acceleration_mps2: float = 4.2
+@export_range(5.0, 16.0, 0.1) var brake_mps2: float = 9.0
+@export_range(2.0, 12.0, 0.1) var lateral_grip: float = 6.5
+@export_range(2.0, 4.0, 0.05) var wheelbase_m: float = 2.6
+@export_range(20.0, 42.0, 1.0) var max_steering_angle_deg: float = 33.0
+@export_range(15.0, 45.0, 1.0) var max_reverse_kmh: float = 28.0
+var vehicle_health: float = 100.0
+var _physics_body: CharacterBody3D
+var _health_label: Label
 
 @export_range(16.0, 30.0, 0.5) var temperature_c: float = 22.0
 @export_range(0, 5, 1) var fan_level: int = 0
@@ -59,6 +69,7 @@ const AMBIENT_CABIN_TEMPERATURE := 24.0
 const STEERING_CONTROL_SCRIPT = preload("res://scripts/vehicle_steering_control.gd")
 
 func _ready() -> void:
+	_physics_body = self as CharacterBody3D
 	if transmission_mode == "automatic":
 		_gear = 0
 	for key in door_pivots.keys():
@@ -73,6 +84,8 @@ func _ready() -> void:
 	_emit_climate()
 
 func toggle_engine() -> void:
+	if not engine_running and vehicle_health <= 0.0:
+		return
 	engine_running = not engine_running
 	if not engine_running:
 		climate_mode = "off"
@@ -182,25 +195,61 @@ func _emit_climate() -> void:
 			climate_mode, cabin_temperature_c, temperature_c, fan_level
 		]
 
-func _process(delta: float) -> void:
-	if _driver_active:
-		var target_speed := 0.0
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(_physics_body):
+		return
+	var vertical_speed := _physics_body.velocity.y
+	if _physics_body.is_on_floor():
+		vertical_speed = -0.1
+	else:
+		vertical_speed -= float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * delta
+	var forward := -global_transform.basis.z.normalized()
+	var right := global_transform.basis.x.normalized()
+	var planar_velocity := Vector3(_physics_body.velocity.x, 0.0, _physics_body.velocity.z)
+	var forward_speed := planar_velocity.dot(forward)
+	var lateral_speed := planar_velocity.dot(right)
+	var target_speed := 0.0
+	if _driver_active and engine_running and vehicle_health > 0.0 and _throttle:
 		if transmission_mode == "automatic":
-			if engine_running and _throttle and _gear == 1:
-				target_speed = 13.0
-			elif engine_running and _throttle and _gear == -1:
-				target_speed = -4.5
-		else:
-			var drive_allowed := not _clutch_pressed and engine_running
-			if drive_allowed and _throttle:
-				if _gear > 0:
-					target_speed = 11.0 * float(_gear) / 5.0
-				elif _gear == -1:
-					target_speed = -3.5
-		if _brake or _parking_brake:
-			target_speed = 0.0
-		var deceleration := 9.0 if _brake or _parking_brake else 2.2
-		_vehicle_speed = move_toward(_vehicle_speed, target_speed, delta * deceleration)
+			if _gear == 1:
+				target_speed = max_speed_kmh / 3.6
+			elif _gear == -1:
+				target_speed = -max_reverse_kmh / 3.6
+		elif not _clutch_pressed:
+			if _gear > 0:
+				var gear_ratios := [0.0, 0.24, 0.42, 0.62, 0.82, 1.0]
+				target_speed = (max_speed_kmh / 3.6) * float(gear_ratios[clampi(_gear, 1, 5)])
+			elif _gear == -1:
+				target_speed = -max_reverse_kmh / 3.6
+	if _brake:
+		forward_speed = move_toward(forward_speed, 0.0, brake_mps2 * delta)
+	elif _parking_brake:
+		forward_speed = move_toward(forward_speed, 0.0, brake_mps2 * 1.7 * delta)
+	else:
+		var rate := acceleration_mps2 if absf(target_speed) > absf(forward_speed) else 0.85
+		forward_speed = move_toward(forward_speed, target_speed, rate * delta)
+	var speed_ratio := clampf(absf(forward_speed) / maxf(max_speed_kmh / 3.6, 1.0), 0.0, 1.0)
+	lateral_speed = move_toward(lateral_speed, 0.0, lateral_grip * (0.55 + speed_ratio * 0.45) * delta)
+	if _driver_active and absf(forward_speed) > 0.35:
+		var steer_angle := deg_to_rad(max_steering_angle_deg) * _steer
+		var yaw_rate := forward_speed * tan(steer_angle) / maxf(wheelbase_m, 1.5)
+		_physics_body.rotate_y(-yaw_rate * delta)
+		forward = -global_transform.basis.z.normalized()
+		right = global_transform.basis.x.normalized()
+	_physics_body.velocity = forward * forward_speed + right * lateral_speed + Vector3.UP * vertical_speed
+	var impact_speed_before := planar_velocity.length()
+	_physics_body.move_and_slide()
+	_vehicle_speed = _physics_body.velocity.dot(-global_transform.basis.z.normalized())
+	if _driver_active and impact_speed_before > 9.0 and _physics_body.get_slide_collision_count() > 0:
+		for collision_index in range(_physics_body.get_slide_collision_count()):
+			var collision := _physics_body.get_slide_collision(collision_index)
+			if collision.get_normal().y < 0.55:
+				var impact_loss := impact_speed_before - Vector2(_physics_body.velocity.x, _physics_body.velocity.z).length()
+				if impact_loss > 2.0:
+					apply_damage(minf(35.0, impact_loss * 1.4))
+				break
+
+func _process(delta: float) -> void:
 	if is_instance_valid(steering_wheel):
 		steering_wheel.rotation.z = lerpf(steering_wheel.rotation.z, -_steer * 0.72, delta * 7.5)
 	if is_instance_valid(driver_arm_left):
@@ -276,12 +325,32 @@ func set_steering(value: float) -> void:
 func toggle_clutch() -> void:
 	_clutch_pressed = not _clutch_pressed
 
-func set_gear(value: int) -> void:
+func set_gear(value: int) -> bool:
 	if transmission_mode == "automatic":
 		if [-1, 0, 1, 2].has(value):
 			_gear = value
-	else:
-		_gear = clampi(value, -1, 5)
+			return true
+		return false
+	if not _clutch_pressed or absf(_vehicle_speed) > 2.0:
+		return false
+	_gear = clampi(value, -1, 5)
+	return true
+
+func set_clutch_pressed(value: bool) -> void:
+	_clutch_pressed = value
+
+func apply_damage(amount: float) -> void:
+	vehicle_health = clampf(vehicle_health - maxf(amount, 0.0), 0.0, 100.0)
+	if vehicle_health <= 0.0:
+		engine_running = false
+		_throttle = false
+	if is_instance_valid(_health_label):
+		_health_label.text = "سلامت خودرو: %d%%" % int(vehicle_health)
+
+func repair_vehicle() -> void:
+	vehicle_health = 100.0
+	if is_instance_valid(_health_label):
+		_health_label.text = "سلامت خودرو: 100%%"
 
 func _create_touch_panel() -> void:
 	var layer := CanvasLayer.new()
@@ -291,31 +360,42 @@ func _create_touch_panel() -> void:
 	_service_panel = panel
 	panel.visible = false
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	panel.offset_left = -330.0
-	panel.offset_top = -355.0
+	panel.offset_left = -360.0
+	panel.offset_top = -430.0
 	panel.offset_right = -14.0
 	panel.offset_bottom = -14.0
 	layer.add_child(panel)
+	var service_scroll := ScrollContainer.new()
+	service_scroll.custom_minimum_size = Vector2(330.0, 400.0)
+	panel.add_child(service_scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 5)
-	panel.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	service_scroll.add_child(column)
 	var heading := Label.new()
 	heading.text = "کنترل خودرو"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
 	_service_status = Label.new()
 	_service_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_service_status.text = "قیمت: %s سکه" % str(get_meta("vehicle_price", 0))
+	_service_status.text = "قیمت: %s | سلامت: %d%%" % [str(get_meta("vehicle_price", 0)), int(vehicle_health)]
 	column.add_child(_service_status)
+	_purchase_pin = LineEdit.new()
+	_purchase_pin.placeholder_text = "PIN بانکی برای خرید یا تعمیر"
+	_purchase_pin.max_length = 8
+	column.add_child(_purchase_pin)
 	if bool(get_meta("can_purchase_vehicle", false)):
-		_purchase_pin = LineEdit.new()
-		_purchase_pin.placeholder_text = "PIN بازی"
-		_purchase_pin.max_length = 8
-		column.add_child(_purchase_pin)
 		var buy_button := Button.new()
 		buy_button.text = "خرید خودرو و صدور سند"
 		buy_button.pressed.connect(_request_purchase)
 		column.add_child(buy_button)
+	var repair_button := Button.new()
+	repair_button.text = "تعمیر کامل خودرو"
+	repair_button.pressed.connect(_request_repair)
+	column.add_child(repair_button)
+	_health_label = Label.new()
+	_health_label.text = "سلامت خودرو: %d%%" % int(vehicle_health)
+	column.add_child(_health_label)
 	var spawn_button := Button.new()
 	spawn_button.text = "احضار خودروی خریداری‌شده"
 	spawn_button.pressed.connect(_request_spawn)
@@ -371,15 +451,19 @@ func _create_touch_panel() -> void:
 	layer.add_child(service_toggle)
 	_drive_panel = PanelContainer.new()
 	_drive_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_drive_panel.offset_left = -330.0
-	_drive_panel.offset_top = -190.0
+	_drive_panel.offset_left = -360.0
+	_drive_panel.offset_top = -300.0
 	_drive_panel.offset_right = -14.0
 	_drive_panel.offset_bottom = -14.0
 	_drive_panel.visible = false
 	layer.add_child(_drive_panel)
+	var drive_scroll := ScrollContainer.new()
+	drive_scroll.custom_minimum_size = Vector2(330.0, 270.0)
+	_drive_panel.add_child(drive_scroll)
 	var drive_column := VBoxContainer.new()
 	drive_column.add_theme_constant_override("separation", 4)
-	_drive_panel.add_child(drive_column)
+	drive_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drive_scroll.add_child(drive_column)
 	var drive_title := Label.new()
 	drive_title.text = "رانندگی | فرمان، کلاچ، دنده و پدال‌ها"
 	drive_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -399,14 +483,20 @@ func _create_touch_panel() -> void:
 		for gear in range(1, 6):
 			gear_select.add_item("دنده %d" % gear, gear)
 		gear_select.select(2)
-	gear_select.item_selected.connect(func(index: int): set_gear(gear_select.get_item_id(index)))
+	gear_select.item_selected.connect(func(index: int):
+		if not set_gear(gear_select.get_item_id(index)):
+			for option_index in range(gear_select.item_count):
+				if gear_select.get_item_id(option_index) == _gear:
+					gear_select.select(option_index)
+					break
+	)
 	gear_row.add_child(gear_select)
 	var clutch_button := Button.new()
 	clutch_button.text = "کلاچ"
 	clutch_button.toggle_mode = true
 	clutch_button.button_pressed = true
 	clutch_button.visible = transmission_mode == "manual"
-	clutch_button.toggled.connect(func(_pressed: bool): toggle_clutch())
+	clutch_button.toggled.connect(func(pressed: bool): set_clutch_pressed(pressed))
 	gear_row.add_child(clutch_button)
 	_speed_label = Label.new()
 	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -467,3 +557,12 @@ func _request_spawn() -> void:
 		return
 	var success := bool(game_root.call("spawn_owned_vehicle", self))
 	_service_status.text = "خودرو احضار شد." if success else "خودرو متعلق به تو نیست یا سند آن قفل است."
+
+func _request_repair() -> void:
+	var game_root := get_parent()
+	if game_root == null:
+		return
+	var success := bool(game_root.call("repair_vehicle", self, _purchase_pin.text))
+	_service_status.text = "تعمیر کامل انجام شد." if success else "تعمیر انجام نشد؛ PIN، موجودی یا سلامت خودرو را بررسی کن."
+	if success:
+		_purchase_pin.clear()
