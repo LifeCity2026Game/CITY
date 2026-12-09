@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: ["main", "godot-migration", "feature/opencity-kenney-base"]
+    branches: ["main", "godot-migration", "feature/opencity-kenney-base", "feature/lifecity-spec-phase1-ownership"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
