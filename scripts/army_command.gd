@@ -29,9 +29,22 @@ func _ready() -> void:
 	_create_unit()
 	_build_panel()
 
+func _has_command_access() -> bool:
+	var services := get_parent().get_node_or_null("CityServices")
+	return services != null and (services.has_permission("PLAYER-001", "army.command") or services.has_role("PLAYER-001", "فرمانده ارتش"))
+
 func open_panel() -> void:
+	if not _has_command_access():
+		_status.text = "دسترسی فرماندهی ارتش فقط برای سازنده یا فرمانده منصوب‌شده است."
+		return
 	_panel.visible = true
 	_update_unit_info("مرکز فرماندهی ارتش")
+
+func _toggle_panel() -> void:
+	if _panel.visible:
+		_panel.visible = false
+	else:
+		open_panel()
 
 func _create_unit() -> void:
 	_unit = Node3D.new()
@@ -97,7 +110,7 @@ func _build_panel() -> void:
 	close_button.text = "×"
 	close_button.pressed.connect(func(): _panel.visible = false)
 	header.add_child(close_button)
-	open_button.pressed.connect(func(): _panel.visible = not _panel.visible)
+	open_button.pressed.connect(_toggle_panel)
 
 	_branch_picker = OptionButton.new()
 	for branch in BRANCHES:
@@ -110,9 +123,11 @@ func _build_panel() -> void:
 	column.add_child(_target_picker)
 
 	_mission_picker = OptionButton.new()
-	_mission_picker.add_item("گشت")
-	_mission_picker.add_item("حفاظت")
-	_mission_picker.add_item("عملیات داستانی")
+	_mission_picker.add_item("گشت شهری")
+	_mission_picker.add_item("امداد و پشتیبانی")
+	_mission_picker.add_item("ترابری")
+	_mission_picker.add_item("رژه")
+	_mission_picker.add_item("هشدار انتزاعی")
 	column.add_child(_mission_picker)
 
 	_dispatch_button = Button.new()
@@ -145,6 +160,9 @@ func set_map_destination(destination_name: String, world_position: Vector3) -> v
 		_status.text = "مقصد از نقشه انتخاب شد: %s. اکنون نوع مأموریت را انتخاب و اعزام کن." % destination_name
 
 func _dispatch_mission() -> void:
+	if not _has_command_access():
+		_status.text = "مجوز فرماندهی معتبر نیست."
+		return
 	if _mission_active:
 		_status.text = "یک مأموریت در حال اجراست."
 		return
